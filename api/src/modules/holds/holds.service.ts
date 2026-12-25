@@ -20,7 +20,7 @@ import {
   priceBooking,
 } from '../pricing';
 import { CreateHoldDto } from './dto/create-hold.dto';
-import { expireStaleHoldsInLockedRows } from './services/hold-expiry.helper';
+import { expireStaleHoldsInLockedRows } from './utils/hold-expiry.util';
 import { HoldRateLimiterService } from './services/hold-rate-limiter.service';
 import { RowSeatState, validateHoldRules } from './validators/lonely-seat.validator';
 

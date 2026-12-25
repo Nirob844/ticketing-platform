@@ -2,6 +2,7 @@
 full_stack_technical_assessment_requirements.md
 PLAN.md
 PROGRESS.md
+AGENTS.md
 *.local.md
 
 # Environment & secrets (keep .env.example committed)

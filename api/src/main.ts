@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { validateEnv } from './common/config/env.validation';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { httpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 
 async function bootstrap(): Promise<void> {
@@ -16,6 +17,7 @@ async function bootstrap(): Promise<void> {
 
   app.enableShutdownHooks();
   app.use(requestIdMiddleware);
+  app.use(httpLoggerMiddleware);
   app.use(cookieParser());
   const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
     .split(',')
