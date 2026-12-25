@@ -1,0 +1,29 @@
+{
+  "name": "ticketing-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Convenience scripts for running the Live Event Ticketing Platform (no workspaces).",
+  "scripts": {
+    "up": "docker compose up -d",
+    "up:build": "docker compose up --build -d",
+    "up:fg": "docker compose up --build",
+    "down": "docker compose down",
+    "down:v": "docker compose down -v",
+    "reset": "docker compose down -v && docker compose up --build -d",
+    "restart": "docker compose restart",
+    "ps": "docker compose ps",
+    "logs": "docker compose logs -f",
+    "logs:api": "docker compose logs -f api",
+    "logs:worker": "docker compose logs -f worker",
+    "logs:web": "docker compose logs -f web",
+    "db:migrate": "docker compose exec api npx prisma migrate deploy",
+    "db:seed": "docker compose exec api npx tsx prisma/seed.ts",
+    "db:seed:large": "docker compose exec api npx tsx src/scripts/seed-large-event.ts",
+    "db:psql": "docker compose exec postgres psql -U ticketing -d ticketing",
+    "answers": "docker compose exec api npx tsx src/scripts/answers.ts",
+    "test:all": "npm --prefix api run test:all",
+    "test:unit": "npm --prefix api run test:unit",
+    "test:integration": "npm --prefix api run test:integration",
+    "lint": "npm --prefix api run lint && npm --prefix web run lint"
+  }
+}
