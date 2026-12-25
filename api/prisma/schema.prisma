@@ -1,0 +1,390 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ORGANIZER
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PromotionScope {
+  PER_SEAT
+  BOOKING
+}
+
+enum BookingStatus {
+  HELD
+  EXPIRED
+  PAID
+  PARTIALLY_REFUNDED
+  CANCELLED
+  PAYMENT_FAILED
+  LATE_PAYMENT_REFUND_REQUIRED
+  AMOUNT_MISMATCH
+}
+
+enum BookingSeatStatus {
+  HELD
+  EXPIRED
+  PAID
+  CANCELLED
+}
+
+enum WebhookVerificationStatus {
+  VALID
+  INVALID_SIGNATURE
+  STALE_TIMESTAMP
+  MALFORMED
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum TicketStatus {
+  ACTIVE
+  VOID
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         UserRole @default(CUSTOMER)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organizedEvents Event[]          @relation("OrganizerEvents")
+  bookings        Booking[]
+  idempotencyKeys IdempotencyKey[]
+
+  @@map("users")
+}
+
+model Venue {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  city      String
+  timezone  String   @default("Asia/Dhaka")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  events Event[]
+
+  @@map("venues")
+}
+
+model Event {
+  id                  String      @id @default(uuid()) @db.Uuid
+  venueId             String      @map("venue_id") @db.Uuid
+  organizerId         String      @map("organizer_id") @db.Uuid
+  slug                String      @unique
+  title               String
+  description         String      @default("")
+  startsAt            DateTime    @map("starts_at") @db.Timestamptz
+  timezone            String      @default("Asia/Dhaka")
+  maxSeatsPerBooking  Int         @map("max_seats_per_booking")
+  holdDurationSeconds Int         @map("hold_duration_seconds")
+  currentSeq          Int         @default(0) @map("current_seq")
+  status              EventStatus @default(PUBLISHED)
+  isTestEvent         Boolean     @default(false) @map("is_test_event")
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  venue           Venue               @relation(fields: [venueId], references: [id])
+  organizer       User                @relation("OrganizerEvents", fields: [organizerId], references: [id])
+  pricingConfig   EventPricingConfig?
+  promotions      Promotion[]
+  sections        EventSection[]
+  rows            EventRow[]
+  seats           Seat[]
+  bookings        Booking[]
+  bookingSeats    BookingSeat[]
+  tickets         Ticket[]
+  seatStateEvents SeatStateEvent[]
+
+  @@index([organizerId])
+  @@index([status, startsAt])
+  @@map("events")
+}
+
+model EventPricingConfig {
+  id                        String   @id @default(uuid()) @db.Uuid
+  eventId                   String   @unique @map("event_id") @db.Uuid
+  currency                  String   @default("BDT")
+  subunitsPerUnit           Int      @default(100) @map("subunits_per_unit")
+  serviceFeeBps             Int      @map("service_fee_bps")
+  serviceFeeMinPoisha       Int      @map("service_fee_min_poisha")
+  serviceFeeMaxPoisha       Int      @map("service_fee_max_poisha")
+  vatBps                    Int      @map("vat_bps")
+  payableRoundingUnitPoisha Int      @default(100) @map("payable_rounding_unit_poisha")
+  refundTiersJson           Json     @map("refund_tiers_json")
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("event_pricing_configs")
+}
+
+model Promotion {
+  id                     String         @id @default(uuid()) @db.Uuid
+  eventId                String         @map("event_id") @db.Uuid
+  code                   String
+  name                   String
+  scope                  PromotionScope
+  percentageBps          Int            @map("percentage_bps")
+  applicableSectionCodes String[]       @default([]) @map("applicable_section_codes")
+  minSeats               Int?           @map("min_seats")
+  minSubtotalPoisha      Int?           @map("min_subtotal_poisha")
+  maxDiscountPoisha      Int?           @map("max_discount_poisha")
+  couponCode             String?        @map("coupon_code")
+  validFrom              DateTime?      @map("valid_from") @db.Timestamptz
+  validUntil             DateTime?      @map("valid_until") @db.Timestamptz
+  tieBreakPriority       Int            @default(100) @map("tie_break_priority")
+  active                 Boolean        @default(true)
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, code])
+  @@index([eventId, active])
+  @@map("promotions")
+}
+
+model EventSection {
+  id           String @id @default(uuid()) @db.Uuid
+  eventId      String @map("event_id") @db.Uuid
+  code         String
+  name         String
+  pricePoisha  Int    @map("price_poisha")
+  displayOrder Int    @map("display_order")
+
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  rows         EventRow[]
+  seats        Seat[]
+  bookingSeats BookingSeat[]
+
+  @@unique([eventId, code])
+  @@index([eventId, displayOrder])
+  @@map("event_sections")
+}
+
+model EventRow {
+  id           String @id @default(uuid()) @db.Uuid
+  eventId      String @map("event_id") @db.Uuid
+  sectionId    String @map("section_id") @db.Uuid
+  rowLabel     String @map("row_label")
+  seatCount    Int    @map("seat_count")
+  displayOrder Int    @map("display_order")
+
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  section      EventSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  seats        Seat[]
+  bookingSeats BookingSeat[]
+
+  @@unique([eventId, rowLabel])
+  @@index([eventId, sectionId, displayOrder])
+  @@map("event_rows")
+}
+
+model Seat {
+  id           String @id @default(uuid()) @db.Uuid
+  eventId      String @map("event_id") @db.Uuid
+  sectionId    String @map("section_id") @db.Uuid
+  rowId        String @map("row_id") @db.Uuid
+  seatCode     String @map("seat_code")
+  seatNumber   Int    @map("seat_number")
+  displayOrder Int    @map("display_order")
+
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  section      EventSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  row          EventRow      @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+  tickets      Ticket[]
+
+  @@unique([eventId, seatCode])
+  @@unique([rowId, seatNumber])
+  @@index([eventId, rowId, seatNumber])
+  @@map("seats")
+}
+
+model Booking {
+  id                      String        @id @default(uuid()) @db.Uuid
+  eventId                 String        @map("event_id") @db.Uuid
+  customerId              String        @map("customer_id") @db.Uuid
+  customerEmail           String        @map("customer_email")
+  paymentRef              String        @unique @map("payment_ref")
+  status                  BookingStatus
+  couponCode              String?       @map("coupon_code")
+  pricedAt                DateTime      @map("priced_at") @db.Timestamptz
+  holdExpiresAt           DateTime      @map("hold_expires_at") @db.Timestamptz
+  paidAt                  DateTime?     @map("paid_at") @db.Timestamptz
+  cancelledAt             DateTime?     @map("cancelled_at") @db.Timestamptz
+  seatCount               Int           @map("seat_count")
+  grossPoisha             Int           @map("gross_poisha")
+  earlyBirdDiscountPoisha Int           @map("early_bird_discount_poisha")
+  subtotalPoisha          Int           @map("subtotal_poisha")
+  bookingDiscountCode     String?       @map("booking_discount_code")
+  bookingDiscountPoisha   Int           @map("booking_discount_poisha")
+  serviceFeePoisha        Int           @map("service_fee_poisha")
+  vatPoisha               Int           @map("vat_poisha")
+  payablePoisha           Int           @map("payable_poisha")
+  payableBdt              Int           @map("payable_bdt")
+  totalRefundedPoisha     Int           @default(0) @map("total_refunded_poisha")
+  failureReason           String?       @map("failure_reason")
+  pricingSnapshot         Json?         @map("pricing_snapshot")
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  event    Event         @relation(fields: [eventId], references: [id])
+  customer User          @relation(fields: [customerId], references: [id])
+  seats    BookingSeat[]
+  tickets  Ticket[]
+
+  @@index([eventId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([eventId, status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([eventId, paidAt])
+  @@index([eventId, status, holdExpiresAt])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("bookings")
+}
+
+model BookingSeat {
+  id                         String            @id @default(uuid()) @db.Uuid
+  bookingId                  String            @map("booking_id") @db.Uuid
+  eventId                    String            @map("event_id") @db.Uuid
+  sectionId                  String            @map("section_id") @db.Uuid
+  rowId                      String            @map("row_id") @db.Uuid
+  seatId                     String            @map("seat_id") @db.Uuid
+  seatCode                   String            @map("seat_code")
+  status                     BookingSeatStatus
+  unitGrossPoisha            Int               @map("unit_gross_poisha")
+  earlyBirdDiscountPoisha    Int               @map("early_bird_discount_poisha")
+  postEarlyBirdPoisha        Int               @map("post_early_bird_poisha")
+  bookingDiscountSharePoisha Int               @map("booking_discount_share_poisha")
+  netPricePoisha             Int               @map("net_price_poisha")
+  refundPoisha               Int               @default(0) @map("refund_poisha")
+  refundRateBps              Int?              @map("refund_rate_bps")
+  cancelledAt                DateTime?         @map("cancelled_at") @db.Timestamptz
+  releasedAt                 DateTime?         @map("released_at") @db.Timestamptz
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  booking Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  event   Event        @relation(fields: [eventId], references: [id])
+  section EventSection @relation(fields: [sectionId], references: [id])
+  row     EventRow     @relation(fields: [rowId], references: [id])
+  seat    Seat         @relation(fields: [seatId], references: [id])
+  ticket  Ticket?
+
+  @@index([bookingId])
+  @@index([eventId, sectionId, status])
+  @@index([eventId, rowId, status])
+  @@map("booking_seats")
+}
+
+model Ticket {
+  id            String       @id @default(uuid()) @db.Uuid
+  bookingId     String       @map("booking_id") @db.Uuid
+  bookingSeatId String       @unique @map("booking_seat_id") @db.Uuid
+  eventId       String       @map("event_id") @db.Uuid
+  seatId        String       @map("seat_id") @db.Uuid
+  ticketCode    String       @unique @map("ticket_code")
+  status        TicketStatus @default(ACTIVE)
+  issuedAt      DateTime     @default(now()) @map("issued_at") @db.Timestamptz
+  voidedAt      DateTime?    @map("voided_at") @db.Timestamptz
+
+  booking     Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingSeat BookingSeat @relation(fields: [bookingSeatId], references: [id], onDelete: Cascade)
+  event       Event       @relation(fields: [eventId], references: [id])
+  seat        Seat        @relation(fields: [seatId], references: [id])
+
+  @@index([bookingId])
+  @@map("tickets")
+}
+
+model IdempotencyKey {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  key          String
+  requestHash  String   @map("request_hash")
+  statusCode   Int      @map("status_code")
+  responseBody Json     @map("response_body")
+  bookingId    String?  @map("booking_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("idempotency_keys")
+}
+
+model WebhookEvent {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  providerEventId    String?                   @map("provider_event_id")
+  eventType          String?                   @map("event_type")
+  paymentRef         String?                   @map("payment_ref")
+  amountBdt          Int?                      @map("amount_bdt")
+  timestampHeader    String?                   @map("timestamp_header")
+  signatureHeader    String?                   @map("signature_header")
+  rawBody            String                    @map("raw_body")
+  verificationStatus WebhookVerificationStatus @map("verification_status")
+  processingOutcome  String                    @map("processing_outcome")
+  rejectionReason    String?                   @map("rejection_reason")
+  isDuplicate        Boolean                   @default(false) @map("is_duplicate")
+  receivedAt         DateTime                  @default(now()) @map("received_at") @db.Timestamptz
+
+  @@index([providerEventId])
+  @@index([paymentRef])
+  @@index([receivedAt(sort: Desc)])
+  @@map("webhook_events")
+}
+
+model ProcessedWebhookEvent {
+  providerEventId     String   @id @map("provider_event_id")
+  firstWebhookEventId String   @map("first_webhook_event_id") @db.Uuid
+  processedAt         DateTime @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@map("processed_webhook_events")
+}
+
+model OutboxEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  eventType   String       @map("event_type")
+  aggregateId String       @map("aggregate_id")
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  nextRetryAt DateTime?    @map("next_retry_at") @db.Timestamptz
+  lastError   String?      @map("last_error")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  processedAt DateTime?    @map("processed_at") @db.Timestamptz
+
+  @@index([status, nextRetryAt, createdAt])
+  @@map("outbox_events")
+}
+
+model SeatStateEvent {
+  eventId   String   @map("event_id") @db.Uuid
+  seq       Int
+  reason    String
+  changes   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, seq])
+  @@map("seat_state_events")
+}
