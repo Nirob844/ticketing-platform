@@ -4,12 +4,18 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { validateEnv } from './common/config/env.validation';
+import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 
 async function bootstrap(): Promise<void> {
+  validateEnv();
+
   // rawBody: true preserves exact request bytes for HMAC-SHA256 webhook verification (TC-19)
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
   app.enableShutdownHooks();
+  app.use(requestIdMiddleware);
   app.use(cookieParser());
   const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
     .split(',')
@@ -19,11 +25,12 @@ async function bootstrap(): Promise<void> {
     origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     credentials: true,
   });
+  app.useGlobalFilters(new GlobalExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       transform: true,
-      forbidNonWhitelisted: false,
+      forbidNonWhitelisted: true,
     }),
   );
 

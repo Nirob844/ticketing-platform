@@ -8,7 +8,7 @@ import {
 import { Prisma, UserRole } from '@prisma/client';
 import { ClockService } from '../../common/clock/clock.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { RedisService } from '../../common/redis/redis.service';
+import { RateLimiterService } from '../../common/redis/rate-limiter.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { PublicUser, SessionData } from './interfaces/session.interface';
@@ -17,13 +17,6 @@ import { hashPassword, verifyDummyPassword, verifyPassword } from './utils/passw
 
 const LOGIN_MAX_ATTEMPTS = 10;
 const LOGIN_WINDOW_SECONDS = 60;
-const INCR_WITH_TTL_LUA = `
-  local count = redis.call('INCR', KEYS[1])
-  if count == 1 then
-    redis.call('EXPIRE', KEYS[1], ARGV[1])
-  end
-  return count
-`;
 
 @Injectable()
 export class AuthService {
@@ -31,13 +24,13 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
-    private readonly redis: RedisService,
+    private readonly rateLimiter: RateLimiterService,
   ) {}
 
   private async enforceLoginRateLimit(email: string, ip: string): Promise<void> {
-    const bucket = `rl:login:${ip}:${email}`;
-    const count = Number(
-      await this.redis.getClient().eval(INCR_WITH_TTL_LUA, 1, bucket, LOGIN_WINDOW_SECONDS),
+    const count = await this.rateLimiter.increment(
+      `rl:login:${ip}:${email}`,
+      LOGIN_WINDOW_SECONDS,
     );
     if (count > LOGIN_MAX_ATTEMPTS) {
       throw new HttpException(
@@ -48,7 +41,7 @@ export class AuthService {
   }
 
   private async clearLoginRateLimit(email: string, ip: string): Promise<void> {
-    await this.redis.getClient().del(`rl:login:${ip}:${email}`);
+    await this.rateLimiter.reset(`rl:login:${ip}:${email}`);
   }
 
   private toSessionData(user: PublicUser): SessionData {

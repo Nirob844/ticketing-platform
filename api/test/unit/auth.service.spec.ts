@@ -8,7 +8,7 @@ describe('AuthService', () => {
   const clock = new ClockService();
   let prisma: { user: { create: jest.Mock; findUnique: jest.Mock } };
   let sessions: { createSession: jest.Mock; deleteSession: jest.Mock };
-  let redisClient: { eval: jest.Mock; del: jest.Mock };
+  let rateLimiter: { increment: jest.Mock; reset: jest.Mock };
   let service: AuthService;
 
   beforeEach(() => {
@@ -23,16 +23,16 @@ describe('AuthService', () => {
       createSession: jest.fn().mockResolvedValue('a'.repeat(64)),
       deleteSession: jest.fn().mockResolvedValue(undefined),
     };
-    redisClient = {
-      eval: jest.fn().mockResolvedValue(1),
-      del: jest.fn().mockResolvedValue(1),
+    rateLimiter = {
+      increment: jest.fn().mockResolvedValue(1),
+      reset: jest.fn().mockResolvedValue(undefined),
     };
 
     service = new AuthService(
       prisma as never,
       sessions as never,
       clock,
-      { getClient: () => redisClient } as never,
+      rateLimiter as never,
     );
   });
 
@@ -96,7 +96,7 @@ describe('AuthService', () => {
 
     expect(result.user.id).toBe('u1');
     expect(sessions.deleteSession).toHaveBeenCalledWith(oldToken);
-    expect(redisClient.del).toHaveBeenCalledWith('rl:login:127.0.0.1:alice@example.com');
+    expect(rateLimiter.reset).toHaveBeenCalledWith('rl:login:127.0.0.1:alice@example.com');
   });
 
   it('rejects unknown email with 401 without leaking existence', async () => {
@@ -108,7 +108,7 @@ describe('AuthService', () => {
   });
 
   it('blocks login when rate limit is exceeded', async () => {
-    redisClient.eval.mockResolvedValue(11);
+    rateLimiter.increment.mockResolvedValue(11);
 
     await expect(
       service.login({ email: 'alice@example.com', password: 'wrong' }, '127.0.0.1'),
