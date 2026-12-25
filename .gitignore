@@ -1,0 +1,59 @@
+# Local planning & assessment prompt files (do not commit)
+full_stack_technical_assessment_requirements.md
+PLAN.md
+PROGRESS.md
+*.local.md
+
+# Environment & secrets (keep .env.example committed)
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+api/node_modules/
+web/node_modules/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+api/dist/
+web/.next/
+web/out/
+*.tsbuildinfo
+
+# Test & coverage outputs
+coverage/
+api/coverage/
+web/coverage/
+junit.xml
+test-results/
+playwright-report/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local runtime & temp data
+tmp/
+temp/
+.cache/
+*.pid
+postgres_data/
+redis_data/
+
+# IDE & editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
