@@ -1,95 +1,44 @@
 import {
   ForbiddenException,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
+  OnModuleDestroy,
 } from '@nestjs/common';
+import { Queue } from 'bullmq';
 import { randomBytes } from 'crypto';
+import Redis from 'ioredis';
 import { ClockService } from '../../common/clock/clock.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { computeWebhookSignature } from '../payments/utils/webhook-signature.util';
+import { enqueueGatewayWebhookRetry } from '../../worker/gateway-retry.worker';
+import {
+  GATEWAY_RETRY_QUEUE,
+  GatewayRetryJobData,
+  createBullRedisConnection,
+} from '../../worker/queues';
 import { SimulatePaymentAction, SimulatePaymentDto } from './dto/simulate-payment.dto';
 
-interface DeliveryAttemptResult {
-  attempt: number;
-  eventId: string;
-  type: 'payment.succeeded' | 'payment.failed';
-  timestamp: string;
-  signature: string;
-  httpStatus: number;
-  responseBody: unknown;
-}
-
 @Injectable()
-export class GatewayService {
+export class GatewayService implements OnModuleDestroy {
+  private readonly bullConnection: Redis;
+  private readonly retryQueue: Queue<GatewayRetryJobData>;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
-  ) {}
+  ) {
+    this.bullConnection = createBullRedisConnection();
+    this.retryQueue = new Queue<GatewayRetryJobData>(GATEWAY_RETRY_QUEUE, {
+      connection: this.bullConnection,
+    });
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.retryQueue.close();
+    await this.bullConnection.quit();
+  }
 
   private isTestHookEnabled(): boolean {
     return process.env.ENABLE_TEST_HOOKS === 'true' || process.env.NODE_ENV !== 'production';
-  }
-
-  private getWebhookSecret(): string {
-    const secret = process.env.PAYMENT_WEBHOOK_SECRET?.trim();
-    if (!secret) {
-      throw new InternalServerErrorException('PAYMENT_WEBHOOK_SECRET is not configured.');
-    }
-    return secret;
-  }
-
-  private getWebhookUrl(): string {
-    const base =
-      process.env.API_INTERNAL_URL?.trim() ||
-      `http://127.0.0.1:${process.env.API_PORT || '3001'}`;
-    return `${base.replace(/\/$/, '')}/webhooks/payment`;
-  }
-
-  private async postSignedWebhook(
-    attempt: number,
-    eventId: string,
-    type: 'payment.succeeded' | 'payment.failed',
-    paymentRef: string,
-    amount: number,
-  ): Promise<DeliveryAttemptResult> {
-    const secret = this.getWebhookSecret();
-    const timestamp = String(this.clock.nowUnixSeconds());
-    const rawBody = JSON.stringify({
-      event_id: eventId,
-      type,
-      payment_ref: paymentRef,
-      amount,
-    });
-    const signature = computeWebhookSignature(secret, timestamp, rawBody);
-
-    const response = await fetch(this.getWebhookUrl(), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Timestamp': timestamp,
-        'X-Signature': signature,
-      },
-      body: rawBody,
-    });
-
-    const text = await response.text();
-    let responseBody: unknown = text;
-    try {
-      responseBody = JSON.parse(text);
-    } catch {
-      // Keep raw text when response is not JSON
-    }
-
-    return {
-      attempt,
-      eventId,
-      type,
-      timestamp,
-      signature,
-      httpStatus: response.status,
-      responseBody,
-    };
   }
 
   async getGatewayInfo(paymentRef: string) {
@@ -147,7 +96,8 @@ export class GatewayService {
 
     const amount = dto.amountOverride ?? booking.payableBdt;
     const eventId = `evt_${randomBytes(6).toString('hex')}`;
-    const deliveries: DeliveryAttemptResult[] = [];
+    const type: GatewayRetryJobData['type'] =
+      dto.action === SimulatePaymentAction.FAIL ? 'payment.failed' : 'payment.succeeded';
 
     if (dto.action === SimulatePaymentAction.SUCCEED_LATE) {
       if (!this.isTestHookEnabled()) {
@@ -163,34 +113,30 @@ export class GatewayService {
         where: { id: booking.id },
         data: { holdExpiresAt: expiredAt },
       });
+    }
 
-      deliveries.push(
-        await this.postSignedWebhook(1, eventId, 'payment.succeeded', paymentRef, amount),
-      );
-    } else if (dto.action === SimulatePaymentAction.SUCCEED_DUPLICATE) {
-      // Send the exact same event_id twice with fresh timestamp & signature (Appendix C / TC-16)
-      deliveries.push(
-        await this.postSignedWebhook(1, eventId, 'payment.succeeded', paymentRef, amount),
-      );
-      deliveries.push(
-        await this.postSignedWebhook(2, eventId, 'payment.succeeded', paymentRef, amount),
-      );
-    } else if (dto.action === SimulatePaymentAction.FAIL) {
-      deliveries.push(
-        await this.postSignedWebhook(1, eventId, 'payment.failed', paymentRef, amount),
-      );
-    } else {
-      deliveries.push(
-        await this.postSignedWebhook(1, eventId, 'payment.succeeded', paymentRef, amount),
-      );
+    const deliveries = dto.action === SimulatePaymentAction.SUCCEED_DUPLICATE ? 2 : 1;
+    for (let i = 0; i < deliveries; i += 1) {
+      await enqueueGatewayWebhookRetry(this.retryQueue, {
+        eventId,
+        type,
+        paymentRef,
+        amount,
+      });
     }
 
     return {
       ok: true,
+      mode: 'queued',
+      queue: GATEWAY_RETRY_QUEUE,
       action: dto.action,
       paymentRef,
       amountBdt: amount,
-      deliveries,
+      eventId,
+      type,
+      queuedJobs: deliveries,
+      maxAttemptsPerJob: 5,
+      message: `Enqueued ${deliveries} signed webhook delivery job(s) with 5-attempt exponential backoff.`,
     };
   }
 }
