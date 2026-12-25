@@ -8,166 +8,14 @@ import {
   UserRole,
 } from '@prisma/client';
 import { hashPassword } from '../src/modules/auth/utils/password.util';
+import {
+  PricingConfigInput,
+  PricingSeatInput,
+  PromotionInput,
+  priceBooking,
+} from '../src/modules/pricing';
 
 const prisma = new PrismaClient();
-
-// Local exact half-up helper for seeding Appendix B bookings.
-// (Canonical pricing engine in src/modules/pricing/ will be built in Step 2 after committing C2.)
-function mulDivHalfUp(value: number, numerator: number, denominator: number): number {
-  const prod = value * numerator;
-  const q = Math.floor(prod / denominator);
-  const r = prod % denominator;
-  return r * 2 >= denominator ? q + 1 : q;
-}
-
-interface SeedSeatInput {
-  seatId: string;
-  seatCode: string;
-  rowLabel: string;
-  seatNumber: number;
-  sectionId: string;
-  sectionCode: string;
-  rowId: string;
-  pricePoisha: number;
-}
-
-interface SeedPricingRule {
-  code: string;
-  scope: PromotionScope;
-  percentageBps: number;
-  applicableSectionCodes: string[];
-  minSeats: number | null;
-  minSubtotalPoisha: number | null;
-  maxDiscountPoisha: number | null;
-  couponCode: string | null;
-  validUntil: Date | null;
-  tieBreakPriority: number;
-}
-
-interface SeedPricingConfig {
-  serviceFeeBps: number;
-  serviceFeeMinPoisha: number;
-  serviceFeeMaxPoisha: number;
-  vatBps: number;
-  payableRoundingUnitPoisha: number;
-}
-
-function computeSeedBookingPricing(
-  seats: SeedSeatInput[],
-  promotions: SeedPricingRule[],
-  config: SeedPricingConfig,
-  couponCode: string | null,
-  at: Date,
-) {
-  const atMs = at.getTime();
-  const seatLines = seats.map((s) => {
-    const ebPromo = promotions.find(
-      (p) =>
-        p.scope === PromotionScope.PER_SEAT &&
-        (p.applicableSectionCodes.length === 0 || p.applicableSectionCodes.includes(s.sectionCode)) &&
-        (!p.validUntil || atMs < p.validUntil.getTime()),
-    );
-    const earlyBirdDiscountPoisha = ebPromo ? mulDivHalfUp(s.pricePoisha, ebPromo.percentageBps, 10000) : 0;
-    return {
-      ...s,
-      unitGrossPoisha: s.pricePoisha,
-      earlyBirdDiscountPoisha,
-      postEarlyBirdPoisha: s.pricePoisha - earlyBirdDiscountPoisha,
-      bookingDiscountSharePoisha: 0,
-      netPricePoisha: s.pricePoisha - earlyBirdDiscountPoisha,
-    };
-  });
-
-  const grossPoisha = seatLines.reduce((acc, s) => acc + s.unitGrossPoisha, 0);
-  const earlyBirdDiscountPoisha = seatLines.reduce((acc, s) => acc + s.earlyBirdDiscountPoisha, 0);
-  const subtotalPoisha = grossPoisha - earlyBirdDiscountPoisha;
-
-  let bestPromo: SeedPricingRule | null = null;
-  let bestDiscount = 0;
-
-  for (const p of promotions) {
-    if (p.scope !== PromotionScope.BOOKING) continue;
-    if (p.validUntil && atMs >= p.validUntil.getTime()) continue;
-    if (p.minSeats !== null && seats.length < p.minSeats) continue;
-    if (p.minSubtotalPoisha !== null && subtotalPoisha < p.minSubtotalPoisha) continue;
-    if (p.couponCode !== null) {
-      if (!couponCode || couponCode.toUpperCase() !== p.couponCode.toUpperCase()) continue;
-    }
-
-    let discount = mulDivHalfUp(subtotalPoisha, p.percentageBps, 10000);
-    if (p.maxDiscountPoisha !== null && discount > p.maxDiscountPoisha) {
-      discount = p.maxDiscountPoisha;
-    }
-
-    if (
-      discount > bestDiscount ||
-      (discount === bestDiscount &&
-        discount > 0 &&
-        bestPromo !== null &&
-        p.tieBreakPriority < bestPromo.tieBreakPriority)
-    ) {
-      bestDiscount = discount;
-      bestPromo = p;
-    }
-  }
-
-  const bookingDiscountPoisha = bestDiscount;
-  const bookingDiscountCode = bestPromo ? bestPromo.code : null;
-  const afterDiscountPoisha = subtotalPoisha - bookingDiscountPoisha;
-
-  // Largest-remainder proportional split of booking discount across seats
-  if (bookingDiscountPoisha > 0 && subtotalPoisha > 0) {
-    const shares = seatLines.map((s) => {
-      const numerator = bookingDiscountPoisha * s.postEarlyBirdPoisha;
-      return {
-        line: s,
-        floorShare: Math.floor(numerator / subtotalPoisha),
-        remainder: numerator % subtotalPoisha,
-      };
-    });
-    const flooredTotal = shares.reduce((acc, x) => acc + x.floorShare, 0);
-    const leftover = bookingDiscountPoisha - flooredTotal;
-
-    const sortedByRem = [...shares].sort((a, b) => {
-      if (b.remainder !== a.remainder) return b.remainder - a.remainder;
-      if (a.line.rowLabel !== b.line.rowLabel) return a.line.rowLabel.localeCompare(b.line.rowLabel);
-      return a.line.seatNumber - b.line.seatNumber;
-    });
-
-    for (let i = 0; i < leftover; i += 1) {
-      sortedByRem[i].floorShare += 1;
-    }
-
-    for (const item of shares) {
-      item.line.bookingDiscountSharePoisha = item.floorShare;
-      item.line.netPricePoisha = item.line.postEarlyBirdPoisha - item.floorShare;
-    }
-  }
-
-  const rawFee = mulDivHalfUp(afterDiscountPoisha, config.serviceFeeBps, 10000);
-  const serviceFeePoisha = Math.min(
-    Math.max(rawFee, config.serviceFeeMinPoisha),
-    config.serviceFeeMaxPoisha,
-  );
-  const vatPoisha = mulDivHalfUp(afterDiscountPoisha + serviceFeePoisha, config.vatBps, 10000);
-  const preRoundPayable = afterDiscountPoisha + serviceFeePoisha + vatPoisha;
-  const payableUnits = mulDivHalfUp(preRoundPayable, 1, config.payableRoundingUnitPoisha);
-  const payablePoisha = payableUnits * config.payableRoundingUnitPoisha;
-  const payableBdt = Math.floor(payablePoisha / 100);
-
-  return {
-    seatLines,
-    grossPoisha,
-    earlyBirdDiscountPoisha,
-    subtotalPoisha,
-    bookingDiscountCode,
-    bookingDiscountPoisha,
-    serviceFeePoisha,
-    vatPoisha,
-    payablePoisha,
-    payableBdt,
-  };
-}
 
 function seatRange(row: string, from: number, to: number): string[] {
   const result: string[] = [];
@@ -246,7 +94,13 @@ async function seed(): Promise<void> {
   });
 
   // 4. Event Pricing Config (100% DB-driven)
-  const pricingConfigData = {
+  const refundTiers = [
+    { minHoursBefore: 72, rateBps: 9000 },
+    { minHoursBefore: 24, rateBps: 5000 },
+    { minHoursBefore: 0, rateBps: 0 },
+  ];
+
+  const pricingConfigInput: PricingConfigInput = {
     currency: 'BDT',
     subunitsPerUnit: 100,
     serviceFeeBps: 250, // 2.5%
@@ -254,11 +108,7 @@ async function seed(): Promise<void> {
     serviceFeeMaxPoisha: 15000, // 150 BDT
     vatBps: 500, // 5%
     payableRoundingUnitPoisha: 100, // whole BDT
-    refundTiersJson: [
-      { minHoursBefore: 72, rateBps: 9000 },
-      { minHoursBefore: 24, rateBps: 5000 },
-      { minHoursBefore: 0, rateBps: 0 },
-    ],
+    refundTiers,
   };
 
   await prisma.eventPricingConfig.upsert({
@@ -266,29 +116,23 @@ async function seed(): Promise<void> {
     update: {},
     create: {
       eventId: event.id,
-      ...pricingConfigData,
+      currency: pricingConfigInput.currency,
+      subunitsPerUnit: pricingConfigInput.subunitsPerUnit,
+      serviceFeeBps: pricingConfigInput.serviceFeeBps,
+      serviceFeeMinPoisha: pricingConfigInput.serviceFeeMinPoisha,
+      serviceFeeMaxPoisha: pricingConfigInput.serviceFeeMaxPoisha,
+      vatBps: pricingConfigInput.vatBps,
+      payableRoundingUnitPoisha: pricingConfigInput.payableRoundingUnitPoisha,
+      refundTiersJson: refundTiers,
     },
   });
 
   // 5. Promotions (100% DB-driven: P1 Early Bird, P2 Group, P3 STAGE15)
-  const promoDefs: Array<{
-    code: string;
-    name: string;
-    scope: PromotionScope;
-    percentageBps: number;
-    applicableSectionCodes: string[];
-    minSeats: number | null;
-    minSubtotalPoisha: number | null;
-    maxDiscountPoisha: number | null;
-    couponCode: string | null;
-    validFrom: Date | null;
-    validUntil: Date | null;
-    tieBreakPriority: number;
-  }> = [
+  const promoDefs: PromotionInput[] = [
     {
       code: 'P1_EARLY_BIRD',
       name: 'Early Bird (12% off Gold & Silver)',
-      scope: PromotionScope.PER_SEAT,
+      scope: 'PER_SEAT',
       percentageBps: 1200,
       applicableSectionCodes: ['GOLD', 'SILVER'],
       minSeats: null,
@@ -298,11 +142,12 @@ async function seed(): Promise<void> {
       validFrom: null,
       validUntil: new Date('2026-12-31T18:00:00.000Z'), // 2027-01-01 00:00:00 Asia/Dhaka
       tieBreakPriority: 10,
+      active: true,
     },
     {
       code: 'P2_GROUP',
       name: 'Group Discount (8% off 4+ seats)',
-      scope: PromotionScope.BOOKING,
+      scope: 'BOOKING',
       percentageBps: 800,
       applicableSectionCodes: [],
       minSeats: 4,
@@ -312,11 +157,12 @@ async function seed(): Promise<void> {
       validFrom: null,
       validUntil: null,
       tieBreakPriority: 10, // Wins ties over P3
+      active: true,
     },
     {
       code: 'STAGE15',
       name: 'Coupon STAGE15 (15% off, cap 600 BDT, min 5,000 BDT)',
-      scope: PromotionScope.BOOKING,
+      scope: 'BOOKING',
       percentageBps: 1500,
       applicableSectionCodes: [],
       minSeats: null,
@@ -326,6 +172,7 @@ async function seed(): Promise<void> {
       validFrom: null,
       validUntil: new Date('2027-01-09T18:00:00.000Z'), // 2027-01-10 00:00:00 Asia/Dhaka
       tieBreakPriority: 20,
+      active: true,
     },
   ];
 
@@ -335,8 +182,19 @@ async function seed(): Promise<void> {
       update: {},
       create: {
         eventId: event.id,
-        ...p,
-        active: true,
+        code: p.code,
+        name: p.name,
+        scope: p.scope as PromotionScope,
+        percentageBps: p.percentageBps,
+        applicableSectionCodes: p.applicableSectionCodes,
+        minSeats: p.minSeats,
+        minSubtotalPoisha: p.minSubtotalPoisha,
+        maxDiscountPoisha: p.maxDiscountPoisha,
+        couponCode: p.couponCode,
+        validFrom: p.validFrom,
+        validUntil: p.validUntil,
+        tieBreakPriority: p.tieBreakPriority,
+        active: p.active,
       },
     });
   }
@@ -354,7 +212,7 @@ async function seed(): Promise<void> {
     },
   ];
 
-  const seatMap = new Map<string, SeedSeatInput>();
+  const seatMap = new Map<string, PricingSeatInput>();
   let globalRowOrder = 1;
   let globalSeatOrder = 1;
 
@@ -454,19 +312,6 @@ async function seed(): Promise<void> {
     },
   ];
 
-  const pricingRules: SeedPricingRule[] = promoDefs.map((p) => ({
-    code: p.code,
-    scope: p.scope,
-    percentageBps: p.percentageBps,
-    applicableSectionCodes: p.applicableSectionCodes,
-    minSeats: p.minSeats,
-    minSubtotalPoisha: p.minSubtotalPoisha,
-    maxDiscountPoisha: p.maxDiscountPoisha,
-    couponCode: p.couponCode,
-    validUntil: p.validUntil,
-    tieBreakPriority: p.tieBreakPriority,
-  }));
-
   for (const bDef of seedBookings) {
     const existingBooking = await prisma.booking.findUnique({
       where: { paymentRef: bDef.ref },
@@ -483,14 +328,7 @@ async function seed(): Promise<void> {
       return seat;
     });
 
-    const priced = computeSeedBookingPricing(
-      seats,
-      pricingRules,
-      pricingConfigData,
-      bDef.couponCode,
-      bDef.at,
-    );
-
+    const priced = priceBooking(seats, promoDefs, pricingConfigInput, bDef.couponCode, bDef.at);
     const holdExpiresAt = new Date(bDef.at.getTime() + 480 * 1000);
 
     await prisma.$transaction(async (tx) => {
@@ -505,7 +343,7 @@ async function seed(): Promise<void> {
           pricedAt: bDef.at,
           holdExpiresAt,
           paidAt: bDef.at,
-          seatCount: seats.length,
+          seatCount: priced.seatCount,
           grossPoisha: priced.grossPoisha,
           earlyBirdDiscountPoisha: priced.earlyBirdDiscountPoisha,
           subtotalPoisha: priced.subtotalPoisha,
@@ -520,7 +358,7 @@ async function seed(): Promise<void> {
         },
       });
 
-      for (const line of priced.seatLines) {
+      for (const line of priced.seats) {
         const bs = await tx.bookingSeat.create({
           data: {
             bookingId: booking.id,
