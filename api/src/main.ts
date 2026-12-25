@@ -1,0 +1,60 @@
+import 'reflect-metadata';
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import { AppModule } from './app.module';
+
+async function bootstrap(): Promise<void> {
+  // rawBody: true preserves exact request bytes for HMAC-SHA256 webhook verification (TC-19)
+  const app = await NestFactory.create(AppModule, { rawBody: true });
+
+  app.enableShutdownHooks();
+  app.use(cookieParser());
+  const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  app.enableCors({
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+    credentials: true,
+  });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: false,
+    }),
+  );
+
+  const enableSwagger =
+    process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true';
+  if (enableSwagger) {
+    const cookieName = process.env.SESSION_COOKIE_NAME || 'sid';
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Live Event Ticketing Platform API')
+      .setDescription(
+        'Seat holds, integer-poisha pricing, HMAC webhooks, real-time seat updates, and organizer reports.',
+      )
+      .setVersion('1.0')
+      .addCookieAuth(cookieName)
+      .build();
+
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('docs', app, document, {
+      swaggerOptions: { withCredentials: true },
+    });
+  }
+
+  const port = Number(process.env.API_PORT || '3001');
+  await app.listen(port, '0.0.0.0');
+  // eslint-disable-next-line no-console
+  console.log(`API server listening on http://0.0.0.0:${port}`);
+  if (enableSwagger) {
+    // eslint-disable-next-line no-console
+    console.log(`Swagger docs available at http://0.0.0.0:${port}/docs`);
+  }
+}
+
+void bootstrap();
+
