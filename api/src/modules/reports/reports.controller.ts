@@ -2,10 +2,7 @@ import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { AuthGuard, CurrentUser, Roles, RolesGuard, SessionData } from '../auth';
-import {
-  BookingListQueryDto,
-  OptionalDateRangeQueryDto,
-} from './dto/booking-list-query.dto';
+import { BookingListQueryDto, OptionalDateRangeQueryDto } from './dto/booking-list-query.dto';
 import { DateRangeQueryDto } from './dto/date-range.dto';
 import { ReportsService } from './reports.service';
 import {

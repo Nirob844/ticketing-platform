@@ -176,11 +176,7 @@ export function priceBooking(
   }
 
   // Step 4: Service fee (percentage of subtotal - discount, clamped to [min, max])
-  const rawFee = mulDivHalfUp(
-    afterDiscountPoisha,
-    pricingConfig.serviceFeeBps,
-    BPS_DENOMINATOR,
-  );
+  const rawFee = mulDivHalfUp(afterDiscountPoisha, pricingConfig.serviceFeeBps, BPS_DENOMINATOR);
   const serviceFeePoisha = Math.min(
     Math.max(rawFee, pricingConfig.serviceFeeMinPoisha),
     pricingConfig.serviceFeeMaxPoisha,

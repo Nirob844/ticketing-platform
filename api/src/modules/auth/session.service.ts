@@ -33,9 +33,7 @@ export class SessionService {
   async createSession(data: SessionData): Promise<string> {
     const token = randomBytes(32).toString('hex');
     const ttl = this.getTtlSeconds();
-    await this.redis
-      .getClient()
-      .set(`${this.keyPrefix}${token}`, JSON.stringify(data), 'EX', ttl);
+    await this.redis.getClient().set(`${this.keyPrefix}${token}`, JSON.stringify(data), 'EX', ttl);
     return token;
   }
 

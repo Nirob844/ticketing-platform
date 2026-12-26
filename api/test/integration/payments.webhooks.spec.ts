@@ -177,9 +177,7 @@ describe('Payments, Webhooks, Outbox, Cancel & Authz (TC-16..TC-20)', () => {
         where: { paymentRef: { in: refs } },
         select: { providerEventId: true },
       });
-      const providerIds = logs
-        .map((l) => l.providerEventId)
-        .filter((x): x is string => Boolean(x));
+      const providerIds = logs.map((l) => l.providerEventId).filter((x): x is string => Boolean(x));
       if (providerIds.length > 0) {
         await prisma.processedWebhookEvent.deleteMany({
           where: { providerEventId: { in: providerIds } },
@@ -380,8 +378,12 @@ describe('Payments, Webhooks, Outbox, Cancel & Authz (TC-16..TC-20)', () => {
     expect(booking?.status).toBe(BookingStatus.HELD);
 
     const auditRows = await prisma.webhookEvent.findMany({ where: { paymentRef } });
-    expect(auditRows.some((r) => r.verificationStatus === WebhookVerificationStatus.INVALID_SIGNATURE)).toBe(true);
-    expect(auditRows.some((r) => r.verificationStatus === WebhookVerificationStatus.STALE_TIMESTAMP)).toBe(true);
+    expect(
+      auditRows.some((r) => r.verificationStatus === WebhookVerificationStatus.INVALID_SIGNATURE),
+    ).toBe(true);
+    expect(
+      auditRows.some((r) => r.verificationStatus === WebhookVerificationStatus.STALE_TIMESTAMP),
+    ).toBe(true);
   });
 
   it('TC-20: Customer B gets 404 on Customer A booking; RolesGuard returns 403 for CUSTOMER on ORGANIZER route', async () => {

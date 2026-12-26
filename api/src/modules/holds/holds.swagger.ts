@@ -17,6 +17,9 @@ export const ApiCreateHoldDoc = () =>
       status: 409,
       description: 'Seat(s) already taken or Idempotency-Key reused with different payload',
     }),
-    ApiResponse({ status: 422, description: 'Validation failed (lists all rule violations at once)' }),
+    ApiResponse({
+      status: 422,
+      description: 'Validation failed (lists all rule violations at once)',
+    }),
     ApiResponse({ status: 429, description: 'Per-account hold rate limit exceeded' }),
   );

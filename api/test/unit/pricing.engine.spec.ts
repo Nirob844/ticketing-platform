@@ -228,8 +228,18 @@ describe('Pricing Engine (Part B acceptance tests)', () => {
 
     // 1 second under 72h -> 50%
     const under72h = new Date('2027-01-12T13:00:01.000Z');
-    const rC1_50 = calculateSeatRefund(c1.netPricePoisha, EVENT_START, under72h, CONFIG.refundTiers);
-    const rG3_50 = calculateSeatRefund(g3.netPricePoisha, EVENT_START, under72h, CONFIG.refundTiers);
+    const rC1_50 = calculateSeatRefund(
+      c1.netPricePoisha,
+      EVENT_START,
+      under72h,
+      CONFIG.refundTiers,
+    );
+    const rG3_50 = calculateSeatRefund(
+      g3.netPricePoisha,
+      EVENT_START,
+      under72h,
+      CONFIG.refundTiers,
+    );
     expect(rC1_50.refundPoisha).toBe(90892); // 908.92
     expect(rG3_50.refundPoisha).toBe(51506); // 515.06
     expect(rC1_50.refundPoisha + rG3_50.refundPoisha).toBe(142398); // 1,423.98
@@ -237,14 +247,21 @@ describe('Pricing Engine (Part B acceptance tests)', () => {
     // Under 24h -> 0%
     const under24h = new Date('2027-01-14T13:00:01.000Z');
     expect(
-      calculateSeatRefund(c1.netPricePoisha, EVENT_START, under24h, CONFIG.refundTiers).refundPoisha,
+      calculateSeatRefund(c1.netPricePoisha, EVENT_START, under24h, CONFIG.refundTiers)
+        .refundPoisha,
     ).toBe(0);
   });
 
   it('breaks ties by promotion tieBreakPriority (P2 wins over P3 on equal discount)', () => {
     const tiePromos: PromotionInput[] = [
       { ...PROMOTIONS[1], percentageBps: 1000, minSeats: 1, tieBreakPriority: 10 },
-      { ...PROMOTIONS[2], percentageBps: 1000, minSubtotalPoisha: 0, maxDiscountPoisha: null, tieBreakPriority: 20 },
+      {
+        ...PROMOTIONS[2],
+        percentageBps: 1000,
+        minSubtotalPoisha: 0,
+        maxDiscountPoisha: null,
+        tieBreakPriority: 20,
+      },
     ];
     const res = priceBooking(
       [makeSeat('A-1')],
@@ -279,7 +296,13 @@ describe('Pricing Engine (Part B acceptance tests)', () => {
         pricePoisha: 100000,
       },
     ];
-    const res = priceBooking(customSeats, [], customConfig, null, new Date('2026-12-25T00:00:00.000Z'));
+    const res = priceBooking(
+      customSeats,
+      [],
+      customConfig,
+      null,
+      new Date('2026-12-25T00:00:00.000Z'),
+    );
     expect(res.serviceFeePoisha).toBe(5000); // clamped to custom min 50 BDT
     expect(res.vatPoisha).toBe(10500); // 10% of 105,000
     expect(res.payableBdt).toBe(1155);

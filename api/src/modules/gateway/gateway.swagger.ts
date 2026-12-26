@@ -14,7 +14,10 @@ export const ApiSimulatePaymentDoc = () =>
       summary:
         'Fake payment gateway simulator: enqueues signed webhook delivery job(s) via BullMQ (5 retries, exponential backoff)',
     }),
-    ApiResponse({ status: 200, description: 'Webhook delivery job(s) enqueued to gateway-retry queue' }),
+    ApiResponse({
+      status: 200,
+      description: 'Webhook delivery job(s) enqueued to gateway-retry queue',
+    }),
     ApiResponse({ status: 403, description: 'Test hook disabled in production' }),
     ApiResponse({ status: 404, description: 'Payment reference not found' }),
   );

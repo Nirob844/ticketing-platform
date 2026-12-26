@@ -102,4 +102,3 @@ describe('Lonely-seat validator (Part A, TC-01..TC-04 & D2)', () => {
     expect(alreadyLonely).toEqual([]);
   });
 });
-

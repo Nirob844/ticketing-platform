@@ -28,12 +28,7 @@ describe('AuthService', () => {
       reset: jest.fn().mockResolvedValue(undefined),
     };
 
-    service = new AuthService(
-      prisma as never,
-      sessions as never,
-      clock,
-      rateLimiter as never,
-    );
+    service = new AuthService(prisma as never, sessions as never, clock, rateLimiter as never);
   });
 
   it('registers a customer and creates a session', async () => {

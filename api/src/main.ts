@@ -62,13 +62,11 @@ async function bootstrap(): Promise<void> {
 
   const port = Number(process.env.API_PORT || '3001');
   await app.listen(port, '0.0.0.0');
-  // eslint-disable-next-line no-console
+
   console.log(`API server listening on http://0.0.0.0:${port}`);
   if (enableSwagger) {
-    // eslint-disable-next-line no-console
     console.log(`Swagger docs available at http://0.0.0.0:${port}/docs`);
   }
 }
 
 void bootstrap();
-

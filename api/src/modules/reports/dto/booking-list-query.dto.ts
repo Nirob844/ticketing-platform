@@ -1,16 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const DATE_YYYY_MM_DD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -29,12 +20,18 @@ export class BookingListQueryDto {
   @IsEnum(BookingStatus)
   status?: BookingStatus;
 
-  @ApiPropertyOptional({ example: '2026-12-01', description: 'Optional createdAt start (Asia/Dhaka)' })
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'Optional createdAt start (Asia/Dhaka)',
+  })
   @IsOptional()
   @Matches(DATE_YYYY_MM_DD, { message: 'startDate must be formatted as YYYY-MM-DD' })
   startDate?: string;
 
-  @ApiPropertyOptional({ example: '2027-01-14', description: 'Optional createdAt end (Asia/Dhaka)' })
+  @ApiPropertyOptional({
+    example: '2027-01-14',
+    description: 'Optional createdAt end (Asia/Dhaka)',
+  })
   @IsOptional()
   @Matches(DATE_YYYY_MM_DD, { message: 'endDate must be formatted as YYYY-MM-DD' })
   endDate?: string;

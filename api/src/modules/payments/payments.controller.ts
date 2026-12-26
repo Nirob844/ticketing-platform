@@ -32,10 +32,6 @@ export class PaymentsController {
         message: 'Raw request body is required for webhook HMAC verification.',
       });
     }
-    return this.payments.handlePaymentWebhook(
-      req.rawBody.toString('utf8'),
-      timestamp,
-      signature,
-    );
+    return this.payments.handlePaymentWebhook(req.rawBody.toString('utf8'), timestamp, signature);
   }
 }

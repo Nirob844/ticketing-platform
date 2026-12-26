@@ -18,9 +18,7 @@ export class RateLimiterService {
   constructor(private readonly redis: RedisService) {}
 
   async increment(key: string, windowSeconds: number): Promise<number> {
-    const count = await this.redis
-      .getClient()
-      .eval(INCR_WITH_TTL_LUA, 1, key, windowSeconds);
+    const count = await this.redis.getClient().eval(INCR_WITH_TTL_LUA, 1, key, windowSeconds);
     return Number(count);
   }
 

@@ -23,9 +23,13 @@ export const ApiCancelBookingDoc = () =>
   applyDecorators(
     ApiCookieAuth(),
     ApiOperation({
-      summary: 'Cancel some or all PAID seats, compute tiered refund, void tickets, and release seats',
+      summary:
+        'Cancel some or all PAID seats, compute tiered refund, void tickets, and release seats',
     }),
     ApiResponse({ status: 200, description: 'Seats cancelled and refund calculated' }),
     ApiResponse({ status: 404, description: 'Booking not found or belongs to another customer' }),
-    ApiResponse({ status: 409, description: 'Booking not cancellable or seat(s) already cancelled' }),
+    ApiResponse({
+      status: 409,
+      description: 'Booking not cancellable or seat(s) already cancelled',
+    }),
   );

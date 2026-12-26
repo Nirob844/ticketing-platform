@@ -6,11 +6,7 @@ import { ClockService } from '../common/clock/clock.service';
 import { createGatewayRetryWorker } from './gateway-retry.worker';
 import { sweepExpiredHolds } from './hold-expiry.worker';
 import { createOutboxTicketWorker, sweepPendingOutbox } from './outbox-ticket.worker';
-import {
-  OUTBOX_TICKET_QUEUE,
-  OutboxTicketJobData,
-  createBullRedisConnection,
-} from './queues';
+import { OUTBOX_TICKET_QUEUE, OutboxTicketJobData, createBullRedisConnection } from './queues';
 
 const logger = new Logger('WorkerMain');
 
@@ -67,11 +63,7 @@ async function bootstrapWorker(): Promise<void> {
     logger.log(`Received ${signal}; shutting down workers cleanly...`);
     clearInterval(outboxTimer);
     clearInterval(expiryTimer);
-    await Promise.allSettled([
-      outboxWorker.close(),
-      gatewayWorker.close(),
-      outboxQueue.close(),
-    ]);
+    await Promise.allSettled([outboxWorker.close(), gatewayWorker.close(), outboxQueue.close()]);
     await Promise.allSettled([
       outboxQueueConn.quit(),
       outboxWorkerConn.quit(),

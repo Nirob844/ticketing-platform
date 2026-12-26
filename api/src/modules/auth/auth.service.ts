@@ -28,10 +28,7 @@ export class AuthService {
   ) {}
 
   private async enforceLoginRateLimit(email: string, ip: string): Promise<void> {
-    const count = await this.rateLimiter.increment(
-      `rl:login:${ip}:${email}`,
-      LOGIN_WINDOW_SECONDS,
-    );
+    const count = await this.rateLimiter.increment(`rl:login:${ip}:${email}`, LOGIN_WINDOW_SECONDS);
     if (count > LOGIN_MAX_ATTEMPTS) {
       throw new HttpException(
         'Too many login attempts. Please wait a minute and try again.',

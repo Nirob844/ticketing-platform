@@ -29,8 +29,7 @@ export function SeatButton({
 
   let stateLabel = 'Available';
   let symbol: string = String(seat.seatNumber);
-  let styleClass =
-    'border-boxwood bg-hall text-ink hover:bg-emerald-50 cursor-pointer';
+  let styleClass = 'border-boxwood bg-hall text-ink hover:bg-emerald-50 cursor-pointer';
 
   if (conflicted) {
     stateLabel = 'Just taken by another buyer';

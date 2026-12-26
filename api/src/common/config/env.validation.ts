@@ -21,7 +21,9 @@ export function validateEnv(): void {
     if (!raw) continue;
     const val = Number(raw);
     if (!Number.isFinite(val) || val < check.min) {
-      throw new Error(`Invalid environment variable ${check.key}="${raw}" (expected >= ${check.min})`);
+      throw new Error(
+        `Invalid environment variable ${check.key}="${raw}" (expected >= ${check.min})`,
+      );
     }
   }
 }

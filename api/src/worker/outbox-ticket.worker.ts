@@ -50,7 +50,8 @@ export async function processOutboxTicketEvent(
         eventId: booking.eventId,
         seatId: seat.seatId,
         ticketCode: `TKT-${booking.paymentRef}-${seat.seatCode}`,
-        status: seat.status === BookingSeatStatus.CANCELLED ? TicketStatus.VOID : TicketStatus.ACTIVE,
+        status:
+          seat.status === BookingSeatStatus.CANCELLED ? TicketStatus.VOID : TicketStatus.ACTIVE,
         issuedAt: booking.paidAt!,
         voidedAt: seat.status === BookingSeatStatus.CANCELLED ? now : null,
       }));

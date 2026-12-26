@@ -84,7 +84,11 @@ function LoginFormContent() {
       </div>
 
       <section className="rounded-md border border-hairline bg-hall">
-        <div role="tablist" aria-label="Account access" className="grid grid-cols-2 border-b border-hairline">
+        <div
+          role="tablist"
+          aria-label="Account access"
+          className="grid grid-cols-2 border-b border-hairline"
+        >
           <button
             type="button"
             role="tab"

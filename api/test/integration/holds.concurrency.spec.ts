@@ -225,18 +225,12 @@ describe('Holds real-PostgreSQL concurrency & expiry (TC-05, TC-06, TC-07, TC-14
       await resetEventBookings();
 
       const outcomes = await Promise.allSettled([
-        holds.createHold(
-          customers[0],
-          { eventId, seatCodes: ['C-1', 'C-2', 'C-3'] },
-          undefined,
-          { skipRateLimit: true },
-        ),
-        holds.createHold(
-          customers[1],
-          { eventId, seatCodes: ['C-3', 'C-2', 'C-1'] },
-          undefined,
-          { skipRateLimit: true },
-        ),
+        holds.createHold(customers[0], { eventId, seatCodes: ['C-1', 'C-2', 'C-3'] }, undefined, {
+          skipRateLimit: true,
+        }),
+        holds.createHold(customers[1], { eventId, seatCodes: ['C-3', 'C-2', 'C-1'] }, undefined, {
+          skipRateLimit: true,
+        }),
       ]);
 
       const fulfilled = outcomes.filter((o) => o.status === 'fulfilled');

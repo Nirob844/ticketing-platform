@@ -86,9 +86,7 @@ export class PaymentsService {
     }
   }
 
-  private validatePayload(
-    parsed: Record<string, unknown> | null,
-  ): ParsedWebhookPayload | null {
+  private validatePayload(parsed: Record<string, unknown> | null): ParsedWebhookPayload | null {
     if (!parsed) return null;
     const { event_id, type, payment_ref, amount } = parsed;
     if (typeof event_id !== 'string' || !event_id.trim()) return null;
@@ -314,9 +312,7 @@ export class PaymentsService {
             `;
 
             if (released.length > 0) {
-              const [{ current_seq: nextSeq }] = await tx.$queryRaw<
-                Array<{ current_seq: number }>
-              >`
+              const [{ current_seq: nextSeq }] = await tx.$queryRaw<Array<{ current_seq: number }>>`
                 UPDATE events
                 SET current_seq = current_seq + 1, updated_at = ${now}
                 WHERE id = ${bookingMeta.eventId}::uuid
@@ -380,9 +376,7 @@ export class PaymentsService {
             `;
 
             if (released.length > 0) {
-              const [{ current_seq: nextSeq }] = await tx.$queryRaw<
-                Array<{ current_seq: number }>
-              >`
+              const [{ current_seq: nextSeq }] = await tx.$queryRaw<Array<{ current_seq: number }>>`
                 UPDATE events
                 SET current_seq = current_seq + 1, updated_at = ${now}
                 WHERE id = ${bookingMeta.eventId}::uuid
@@ -433,9 +427,7 @@ export class PaymentsService {
                 WHERE booking_id = ${freshBooking.id}::uuid AND status = 'HELD'
               `;
 
-              const [{ current_seq: nextSeq }] = await tx.$queryRaw<
-                Array<{ current_seq: number }>
-              >`
+              const [{ current_seq: nextSeq }] = await tx.$queryRaw<Array<{ current_seq: number }>>`
                 UPDATE events
                 SET current_seq = current_seq + 1, updated_at = ${now}
                 WHERE id = ${bookingMeta.eventId}::uuid

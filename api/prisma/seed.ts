@@ -202,7 +202,13 @@ async function seed(): Promise<void> {
   // 6. Sections, Rows & Seats (Appendix A — total 158 seats)
   const layoutDefs = [
     { code: 'VIP', name: 'VIP', pricePoisha: 350000, rows: ['A', 'B'], seatsPerRow: 10 },
-    { code: 'GOLD', name: 'Gold', pricePoisha: 225000, rows: ['C', 'D', 'E', 'F'], seatsPerRow: 12 },
+    {
+      code: 'GOLD',
+      name: 'Gold',
+      pricePoisha: 225000,
+      rows: ['C', 'D', 'E', 'F'],
+      seatsPerRow: 12,
+    },
     {
       code: 'SILVER',
       name: 'Silver',
@@ -392,7 +398,6 @@ async function seed(): Promise<void> {
     });
   }
 
-  // eslint-disable-next-line no-console
   console.log(
     `Seed complete: event="${event.title}", seats=${seatMap.size}, users=3, bookings=6 (idempotent).`,
   );
@@ -400,7 +405,6 @@ async function seed(): Promise<void> {
 
 seed()
   .catch((err) => {
-    // eslint-disable-next-line no-console
     console.error('Seed failed:', err);
     process.exit(1);
   })

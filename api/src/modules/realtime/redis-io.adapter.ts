@@ -55,9 +55,6 @@ export class RedisIoAdapter extends IoAdapter {
   }
 
   async disconnectRedis(): Promise<void> {
-    await Promise.allSettled([
-      this.pubClient?.quit(),
-      this.subClient?.quit(),
-    ]);
+    await Promise.allSettled([this.pubClient?.quit(), this.subClient?.quit()]);
   }
 }

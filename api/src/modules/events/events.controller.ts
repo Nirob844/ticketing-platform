@@ -3,11 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { AuthenticatedRequest, SessionService } from '../auth';
 import { SeatEventsQueryDto } from './dto/seat-events-query.dto';
 import { EventsService } from './events.service';
-import {
-  ApiGetEventSeatsDoc,
-  ApiGetSeatEventsDoc,
-  ApiListEventsDoc,
-} from './events.swagger';
+import { ApiGetEventSeatsDoc, ApiGetSeatEventsDoc, ApiListEventsDoc } from './events.swagger';
 
 @ApiTags('Events')
 @Controller('events')

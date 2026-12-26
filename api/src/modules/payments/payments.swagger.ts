@@ -14,5 +14,8 @@ export const ApiPaymentWebhookDoc = () =>
     }),
     ApiResponse({ status: 200, description: 'Webhook audited and processed idempotently' }),
     ApiResponse({ status: 400, description: 'Malformed webhook body (still audited)' }),
-    ApiResponse({ status: 401, description: 'Invalid signature or stale timestamp (still audited)' }),
+    ApiResponse({
+      status: 401,
+      description: 'Invalid signature or stale timestamp (still audited)',
+    }),
   );

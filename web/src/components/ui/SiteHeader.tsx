@@ -32,10 +32,7 @@ export function SiteHeader() {
     <header className="border-b border-hairline bg-hall">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-6">
-          <Link
-            href="/"
-            className="font-display text-lg font-bold tracking-[-0.02em] text-ink"
-          >
+          <Link href="/" className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
             Dhaka Box Office
           </Link>
 
@@ -44,18 +41,12 @@ export function SiteHeader() {
               Events
             </Link>
             {user && user.role === 'CUSTOMER' && (
-              <Link
-                href="/bookings"
-                className={navLinkClass(pathname.startsWith('/bookings'))}
-              >
+              <Link href="/bookings" className={navLinkClass(pathname.startsWith('/bookings'))}>
                 My bookings
               </Link>
             )}
             {user && user.role === 'ORGANIZER' && (
-              <Link
-                href="/organizer"
-                className={navLinkClass(pathname.startsWith('/organizer'))}
-              >
+              <Link href="/organizer" className={navLinkClass(pathname.startsWith('/organizer'))}>
                 Organizer
               </Link>
             )}
@@ -100,18 +91,12 @@ export function SiteHeader() {
             Events
           </Link>
           {user.role === 'CUSTOMER' && (
-            <Link
-              href="/bookings"
-              className={navLinkClass(pathname.startsWith('/bookings'))}
-            >
+            <Link href="/bookings" className={navLinkClass(pathname.startsWith('/bookings'))}>
               My bookings
             </Link>
           )}
           {user.role === 'ORGANIZER' && (
-            <Link
-              href="/organizer"
-              className={navLinkClass(pathname.startsWith('/organizer'))}
-            >
+            <Link href="/organizer" className={navLinkClass(pathname.startsWith('/organizer'))}>
               Organizer
             </Link>
           )}

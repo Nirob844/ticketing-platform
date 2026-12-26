@@ -98,7 +98,6 @@ async function seedLargeEvent(): Promise<void> {
   // Idempotency guard
   const existingBookings = await prisma.booking.count({ where: { eventId: event.id } });
   if (existingBookings >= TARGET_BOOKINGS) {
-    // eslint-disable-next-line no-console
     console.log(
       `Large test event "${LARGE_EVENT_SLUG}" already has ${existingBookings} bookings. Skipping.`,
     );
@@ -107,14 +106,37 @@ async function seedLargeEvent(): Promise<void> {
 
   // 3. Create 3 sections, 250 rows x 1,000 seats = 250,000 seats via bulk SQL
   const sectionSpecs = [
-    { code: 'VIP', name: 'VIP', pricePoisha: 350000, payableBdt: 3767, rowStart: 1, rowCount: 50, order: 1 },
-    { code: 'GOLD', name: 'Gold', pricePoisha: 225000, payableBdt: 2422, rowStart: 51, rowCount: 80, order: 2 },
-    { code: 'SILVER', name: 'Silver', pricePoisha: 127500, payableBdt: 1381, rowStart: 131, rowCount: 120, order: 3 },
+    {
+      code: 'VIP',
+      name: 'VIP',
+      pricePoisha: 350000,
+      payableBdt: 3767,
+      rowStart: 1,
+      rowCount: 50,
+      order: 1,
+    },
+    {
+      code: 'GOLD',
+      name: 'Gold',
+      pricePoisha: 225000,
+      payableBdt: 2422,
+      rowStart: 51,
+      rowCount: 80,
+      order: 2,
+    },
+    {
+      code: 'SILVER',
+      name: 'Silver',
+      pricePoisha: 127500,
+      payableBdt: 1381,
+      rowStart: 131,
+      rowCount: 120,
+      order: 3,
+    },
   ];
 
   const existingSeats = await prisma.seat.count({ where: { eventId: event.id } });
   if (existingSeats === 0) {
-    // eslint-disable-next-line no-console
     console.log('Generating 250,000 stadium seats...');
     for (const sec of sectionSpecs) {
       const section = await prisma.eventSection.upsert({
@@ -158,15 +180,17 @@ async function seedLargeEvent(): Promise<void> {
         ON CONFLICT (event_id, seat_code) DO NOTHING
       `;
     }
-    // eslint-disable-next-line no-console
+
     console.log(`250,000 seats created in ${((Date.now() - startMs) / 1000).toFixed(1)}s.`);
   }
 
   // 4. Bulk insert 200,000 bookings + 200,000 booking_seats in chunks of 50,000.
   //    Dates span 2026-12-01..2027-01-14 (Asia/Dhaka) with 2 intentional zero-sales days:
   //    2026-12-10 and 2026-12-22 (offset days 9 and 21).
-  // eslint-disable-next-line no-console
-  console.log(`Generating ${TARGET_BOOKINGS.toLocaleString()} paid bookings in chunks of ${CHUNK_SIZE.toLocaleString()}...`);
+
+  console.log(
+    `Generating ${TARGET_BOOKINGS.toLocaleString()} paid bookings in chunks of ${CHUNK_SIZE.toLocaleString()}...`,
+  );
 
   for (let offset = existingBookings; offset < TARGET_BOOKINGS; offset += CHUNK_SIZE) {
     const startIdx = offset + 1;
@@ -321,7 +345,6 @@ async function seedLargeEvent(): Promise<void> {
       ON CONFLICT DO NOTHING
     `;
 
-    // eslint-disable-next-line no-console
     console.log(`  Inserted bookings ${startIdx.toLocaleString()}..${endIdx.toLocaleString()}`);
   }
 
@@ -334,7 +357,6 @@ async function seedLargeEvent(): Promise<void> {
   const finalSeats = await prisma.seat.count({ where: { eventId: event.id } });
   const elapsedSec = ((Date.now() - startMs) / 1000).toFixed(1);
 
-  // eslint-disable-next-line no-console
   console.log(
     `Done! eventId=${event.id} slug="${LARGE_EVENT_SLUG}" seats=${finalSeats} bookings=${finalBookings} in ${elapsedSec}s.`,
   );
@@ -342,7 +364,6 @@ async function seedLargeEvent(): Promise<void> {
 
 seedLargeEvent()
   .catch((err) => {
-    // eslint-disable-next-line no-console
     console.error('Large seed failed:', err);
     process.exit(1);
   })

@@ -1,4 +1,12 @@
-import { BadRequestException, Body, Controller, Headers, Post, Res, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Headers,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { AuthGuard, CurrentUser, SessionData } from '../auth';
@@ -33,4 +41,3 @@ export class HoldsController {
     return result.body;
   }
 }
-

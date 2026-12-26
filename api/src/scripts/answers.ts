@@ -112,7 +112,12 @@ const APPENDIX_B = [
   { id: 'B3', at: '2026-12-31T17:59:59Z', seats: ['G-1', 'G-2', 'G-3'], coupon: 'STAGE15' },
   { id: 'B4', at: '2026-12-31T18:00:00Z', seats: ['G-4', 'G-5', 'G-6'], coupon: 'STAGE15' },
   { id: 'B5', at: '2027-01-09T18:00:00Z', seats: ['D-5', 'D-6', 'D-7', 'H-8'], coupon: 'STAGE15' },
-  { id: 'B6', at: '2027-01-10T06:30:00Z', seats: ['A-3', 'A-4', 'A-5', 'A-6', 'A-7', 'A-8'], coupon: null },
+  {
+    id: 'B6',
+    at: '2027-01-10T06:30:00Z',
+    seats: ['A-3', 'A-4', 'A-5', 'A-6', 'A-7', 'A-8'],
+    coupon: null,
+  },
 ];
 
 const results = APPENDIX_B.map((b) => {
@@ -121,18 +126,18 @@ const results = APPENDIX_B.map((b) => {
   return { ...b, at, utcDate: b.at.slice(0, 10), dhakaDate: toDhakaDate(at), priced };
 });
 
-// eslint-disable-next-line no-console
 console.log('=== Q1: Payable per Booking (B1-B6) ===');
 let totalPayableBdt = 0;
 for (const r of results) {
   totalPayableBdt += r.priced.payableBdt;
-  // eslint-disable-next-line no-console
-  console.log(`${r.id}: ${r.priced.payableBdt} BDT (pre-round: ${fmtPoisha(r.priced.preRoundPayablePoisha)})`);
+
+  console.log(
+    `${r.id}: ${r.priced.payableBdt} BDT (pre-round: ${fmtPoisha(r.priced.preRoundPayablePoisha)})`,
+  );
 }
-// eslint-disable-next-line no-console
+
 console.log(`TOTAL: ${totalPayableBdt} BDT\n`);
 
-// eslint-disable-next-line no-console
 console.log('=== Q2: Revenue per Business Day (Asia/Dhaka vs UTC) ===');
 const byDay = new Map<string, number>();
 const wrongUtcDays: string[] = [];
@@ -143,16 +148,14 @@ for (const r of results) {
   }
 }
 for (const [day, rev] of [...byDay.entries()].sort()) {
-  // eslint-disable-next-line no-console
   console.log(`${day}: ${rev} BDT`);
 }
-// eslint-disable-next-line no-console
+
 console.log(`Wrong day if grouped by UTC: ${wrongUtcDays.join(', ')}\n`);
 
-// eslint-disable-next-line no-console
 console.log('=== Q3: B5 Step-by-Step Breakdown ===');
 const b5 = results.find((r) => r.id === 'B5')!.priced;
-// eslint-disable-next-line no-console
+
 console.log(
   JSON.stringify(
     {
@@ -173,7 +176,6 @@ console.log(
   ),
 );
 
-// eslint-disable-next-line no-console
 console.log('\n=== Q4: B2 Cancels C-3 & C-4 at 2027-01-12T13:00:01Z ===');
 const b2 = results.find((r) => r.id === 'B2')!.priced;
 const cancelAt = new Date('2027-01-12T13:00:01Z');
@@ -181,12 +183,11 @@ const c3 = b2.seats.find((s) => s.seatCode === 'C-3')!;
 const c4 = b2.seats.find((s) => s.seatCode === 'C-4')!;
 const rc3 = calculateSeatRefund(c3.netPricePoisha, EVENT_START, cancelAt, CONFIG.refundTiers);
 const rc4 = calculateSeatRefund(c4.netPricePoisha, EVENT_START, cancelAt, CONFIG.refundTiers);
-// eslint-disable-next-line no-console
+
 console.log(
   `C-3 net=${fmtPoisha(c3.netPricePoisha)} refund=${fmtPoisha(rc3.refundPoisha)} (${rc3.refundRateBps / 100}%) | C-4 net=${fmtPoisha(c4.netPricePoisha)} refund=${fmtPoisha(rc4.refundPoisha)} (${rc4.refundRateBps / 100}%) | Total=${fmtPoisha(rc3.refundPoisha + rc4.refundPoisha)} BDT`,
 );
 
-// eslint-disable-next-line no-console
 console.log('\n=== Q5: Occupancy per Section after Q4 ===');
 const cancelledSet = new Set(['C-3', 'C-4']);
 for (const sec of SECTIONS) {
@@ -199,11 +200,10 @@ for (const sec of SECTIONS) {
     }
   }
   const pct = ((sold / sec.total) * 100).toFixed(2);
-  // eslint-disable-next-line no-console
+
   console.log(`${sec.code}: ${sold}/${sec.total} (${pct}%)`);
 }
 
-// eslint-disable-next-line no-console
 console.log('\n=== Q7: Appendix C Webhook Signature Verification & Example 2 ===');
 const webhookSecret = 'whsec_fullstack_test';
 const ex1Ts = '1798700000';
@@ -212,12 +212,12 @@ const ex1Body =
 const ex1Expected = '80b3d49b457bfe360e0575fcdb493bc3e406db312494266eddb9018c71d6d7d4';
 const ex1Actual = computeWebhookSignature(webhookSecret, ex1Ts, ex1Body);
 const ex1Valid = verifyWebhookSignature(webhookSecret, ex1Ts, ex1Body, ex1Expected);
-// eslint-disable-next-line no-console
+
 console.log(`Example 1 valid=${ex1Valid} signature=${ex1Actual}`);
 
 const ex2Ts = '1798700300';
 const ex2Body =
   '{"event_id":"evt_1002","type":"payment.failed","payment_ref":"PAY-1002","amount":4060}';
 const ex2Sig = computeWebhookSignature(webhookSecret, ex2Ts, ex2Body);
-// eslint-disable-next-line no-console
+
 console.log(`Example 2 (Q7) X-Timestamp=${ex2Ts} X-Signature=${ex2Sig}`);

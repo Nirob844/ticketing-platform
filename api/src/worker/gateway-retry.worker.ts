@@ -9,8 +9,7 @@ const logger = new Logger('GatewayRetryWorker');
 
 function getWebhookUrl(): string {
   const base =
-    process.env.API_INTERNAL_URL?.trim() ||
-    `http://127.0.0.1:${process.env.API_PORT || '3001'}`;
+    process.env.API_INTERNAL_URL?.trim() || `http://127.0.0.1:${process.env.API_PORT || '3001'}`;
   return `${base.replace(/\/$/, '')}/webhooks/payment`;
 }
 

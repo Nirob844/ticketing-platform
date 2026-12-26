@@ -13,11 +13,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { AuthGuard, CurrentUser, Roles, RolesGuard, SessionData } from '../auth';
 import { BookingsService } from './bookings.service';
-import {
-  ApiCancelBookingDoc,
-  ApiGetBookingDoc,
-  ApiListBookingsDoc,
-} from './bookings.swagger';
+import { ApiCancelBookingDoc, ApiGetBookingDoc, ApiListBookingsDoc } from './bookings.swagger';
 import { CancelBookingDto } from './dto/cancel-booking.dto';
 
 @ApiTags('Bookings')
@@ -42,11 +38,7 @@ export class BookingsController {
   @Roles(UserRole.CUSTOMER)
   @HttpCode(HttpStatus.OK)
   @ApiCancelBookingDoc()
-  cancel(
-    @CurrentUser() user: SessionData,
-    @Param('id') id: string,
-    @Body() dto: CancelBookingDto,
-  ) {
+  cancel(@CurrentUser() user: SessionData, @Param('id') id: string, @Body() dto: CancelBookingDto) {
     return this.bookings.cancelSeats(user, id, dto);
   }
 }

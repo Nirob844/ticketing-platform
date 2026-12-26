@@ -4,7 +4,11 @@
  * Correct for both even and odd positive denominators because r * 2 >= denominator avoids floor(denom / 2) bias.
  */
 export function mulDivHalfUp(value: number, numerator: number, denominator: number): number {
-  if (!Number.isSafeInteger(value) || !Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator)) {
+  if (
+    !Number.isSafeInteger(value) ||
+    !Number.isSafeInteger(numerator) ||
+    !Number.isSafeInteger(denominator)
+  ) {
     throw new RangeError('mulDivHalfUp inputs must be safe integers');
   }
   if (denominator <= 0) {
