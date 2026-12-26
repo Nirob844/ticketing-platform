@@ -345,7 +345,7 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
         </div>
       </header>
 
-      {/* Reconnecting banner (Part D mandatory UI state) */}
+      {/* Reconnecting / offline banner (Part D mandatory UI state) */}
       {wsStatus === 'reconnecting' && (
         <div
           role="status"
@@ -353,6 +353,25 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
           className="rounded-md border border-stage-brass bg-amber-50 px-4 py-3 text-sm font-medium text-stage-brass"
         >
           Live connection interrupted. Reconnecting and syncing the latest seat changes automatically.
+        </div>
+      )}
+
+      {wsStatus === 'disconnected' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-punch-rose bg-rose-50 px-4 py-3 text-sm text-punch-rose"
+        >
+          <span className="font-medium">
+            Live updates are offline. Refresh the seat map to see the latest availability.
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadSeatMap()}
+            className="rounded border border-punch-rose bg-hall px-3 py-1 text-xs font-semibold text-punch-rose hover:bg-rose-100"
+          >
+            Reload seat map
+          </button>
         </div>
       )}
 
