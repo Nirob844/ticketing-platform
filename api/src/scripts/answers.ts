@@ -1,4 +1,8 @@
 import {
+  computeWebhookSignature,
+  verifyWebhookSignature,
+} from '../modules/payments/utils/webhook-signature.util';
+import {
   PricingConfigInput,
   PricingSeatInput,
   PromotionInput,
@@ -198,3 +202,22 @@ for (const sec of SECTIONS) {
   // eslint-disable-next-line no-console
   console.log(`${sec.code}: ${sold}/${sec.total} (${pct}%)`);
 }
+
+// eslint-disable-next-line no-console
+console.log('\n=== Q7: Appendix C Webhook Signature Verification & Example 2 ===');
+const webhookSecret = 'whsec_fullstack_test';
+const ex1Ts = '1798700000';
+const ex1Body =
+  '{"event_id":"evt_1001","type":"payment.succeeded","payment_ref":"PAY-1001","amount":7220}';
+const ex1Expected = '80b3d49b457bfe360e0575fcdb493bc3e406db312494266eddb9018c71d6d7d4';
+const ex1Actual = computeWebhookSignature(webhookSecret, ex1Ts, ex1Body);
+const ex1Valid = verifyWebhookSignature(webhookSecret, ex1Ts, ex1Body, ex1Expected);
+// eslint-disable-next-line no-console
+console.log(`Example 1 valid=${ex1Valid} signature=${ex1Actual}`);
+
+const ex2Ts = '1798700300';
+const ex2Body =
+  '{"event_id":"evt_1002","type":"payment.failed","payment_ref":"PAY-1002","amount":4060}';
+const ex2Sig = computeWebhookSignature(webhookSecret, ex2Ts, ex2Body);
+// eslint-disable-next-line no-console
+console.log(`Example 2 (Q7) X-Timestamp=${ex2Ts} X-Signature=${ex2Sig}`);
