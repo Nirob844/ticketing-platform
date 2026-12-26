@@ -17,8 +17,8 @@ const config: Config = {
         "sold-fill": "#DCE4E1",
       },
       fontFamily: {
-        display: ["var(--font-bricolage)", "system-ui", "sans-serif"],
-        sans: ["var(--font-ibm-plex)", "system-ui", "sans-serif"],
+        display: ['"Bricolage Grotesque"', "system-ui", "sans-serif"],
+        sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"],
       },
     },
   },
