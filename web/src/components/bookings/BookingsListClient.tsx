@@ -5,52 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useServerClock } from '@/hooks/useServerClock';
 import { ApiError, apiFetch, formatPoisha } from '@/lib/api';
-import { BookingDetail, BookingStatus } from '@/lib/types';
-
-function formatDateTime(iso: string, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: timezone,
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
-
-function statusStyle(status: BookingStatus): { label: string; classes: string } {
-  switch (status) {
-    case 'PAID':
-      return { label: 'Paid', classes: 'border-boxwood bg-emerald-50 text-boxwood' };
-    case 'PARTIALLY_REFUNDED':
-      return {
-        label: 'Partially refunded',
-        classes: 'border-stage-brass bg-amber-50 text-stage-brass',
-      };
-    case 'HELD':
-      return { label: 'Held', classes: 'border-boxwood bg-hall text-boxwood' };
-    case 'EXPIRED':
-      return { label: 'Expired', classes: 'border-hairline bg-stock text-muted-ink' };
-    case 'CANCELLED':
-      return { label: 'Cancelled', classes: 'border-punch-rose bg-rose-50 text-punch-rose' };
-    case 'PAYMENT_FAILED':
-      return {
-        label: 'Payment failed',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-    case 'LATE_PAYMENT_REFUND_REQUIRED':
-      return {
-        label: 'Late payment refund required',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-    case 'AMOUNT_MISMATCH':
-      return {
-        label: 'Amount mismatch',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-  }
-}
+import { formatDateTime, getBookingStatusStyle } from '@/lib/format';
+import { BookingDetail } from '@/lib/types';
 
 export function BookingsListClient() {
   const router = useRouter();
@@ -62,9 +18,7 @@ export function BookingsListClient() {
   const loadBookings = useCallback(async () => {
     setError(null);
     try {
-      const res = await apiFetch<{ serverTime: string; bookings: BookingDetail[] }>(
-        '/bookings',
-      );
+      const res = await apiFetch<{ serverTime: string; bookings: BookingDetail[] }>('/bookings');
       setBookings(res.bookings);
       syncServerTime(res.serverTime);
     } catch (err) {
@@ -95,7 +49,8 @@ export function BookingsListClient() {
             My bookings
           </h1>
           <p className="mt-1 text-sm text-muted-ink">
-            View tickets, check hold status, or cancel paid seats according to the event refund schedule.
+            View tickets, check hold status, or cancel paid seats according to the event refund
+            schedule.
           </p>
         </div>
         <Link
@@ -137,7 +92,8 @@ export function BookingsListClient() {
         <section className="rounded-md border border-hairline bg-hall p-8">
           <h2 className="font-display text-xl font-bold text-ink">No bookings yet</h2>
           <p className="mt-1.5 max-w-[55ch] text-sm text-muted-ink">
-            Select seats from any live event to create a temporary hold and receive your tickets after payment.
+            Select seats from any live event to create a temporary hold and receive your tickets
+            after payment.
           </p>
           <Link
             href="/"
@@ -151,15 +107,12 @@ export function BookingsListClient() {
       {!loading && !error && bookings.length > 0 && (
         <div className="space-y-4">
           {bookings.map((booking) => {
-            const badge = statusStyle(booking.status);
+            const badge = getBookingStatusStyle(booking.status);
             const activeTickets = booking.tickets.filter((t) => t.status === 'ACTIVE').length;
             const voidTickets = booking.tickets.filter((t) => t.status === 'VOID').length;
 
             return (
-              <article
-                key={booking.id}
-                className="rounded-md border border-hairline bg-hall p-5"
-              >
+              <article key={booking.id} className="rounded-md border border-hairline bg-hall p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -174,14 +127,13 @@ export function BookingsListClient() {
                     </div>
 
                     <p className="text-sm text-muted-ink tabular-nums">
-                      {formatDateTime(booking.event.startsAt, booking.event.timezone)} ({booking.event.timezone})
+                      {formatDateTime(booking.event.startsAt, booking.event.timezone)} (
+                      {booking.event.timezone})
                     </p>
 
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-ink tabular-nums">
                       <span>Ref {booking.paymentRef}</span>
-                      <span>
-                        Seats: {booking.seats.map((s) => s.seatCode).join(', ')}
-                      </span>
+                      <span>Seats: {booking.seats.map((s) => s.seatCode).join(', ')}</span>
                       {booking.tickets.length > 0 && (
                         <span>
                           Tickets: {activeTickets} active

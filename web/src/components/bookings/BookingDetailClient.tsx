@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useServerClock } from '@/hooks/useServerClock';
 import { ApiError, apiFetch, formatPoisha } from '@/lib/api';
+import { formatDateTime, getBookingStatusStyle } from '@/lib/format';
 import { BookingDetail, BookingStatus, RefundTier } from '@/lib/types';
 
 const MS_PER_HOUR = 3_600_000;
@@ -35,54 +36,9 @@ function resolveActiveTier(
   return { hoursBeforeEvent, rateBps: 0 };
 }
 
-function formatDateTime(iso: string, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'long',
-      timeStyle: 'medium',
-      timeZone: timezone,
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
-
 function formatPercentFromBps(bps: number): string {
   const pct = bps / 100;
   return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(2)}%`;
-}
-
-function statusStyle(status: BookingStatus): { label: string; classes: string } {
-  switch (status) {
-    case 'PAID':
-      return { label: 'Paid', classes: 'border-boxwood bg-emerald-50 text-boxwood' };
-    case 'PARTIALLY_REFUNDED':
-      return {
-        label: 'Partially refunded',
-        classes: 'border-stage-brass bg-amber-50 text-stage-brass',
-      };
-    case 'HELD':
-      return { label: 'Held', classes: 'border-boxwood bg-hall text-boxwood' };
-    case 'EXPIRED':
-      return { label: 'Expired', classes: 'border-hairline bg-stock text-muted-ink' };
-    case 'CANCELLED':
-      return { label: 'Cancelled', classes: 'border-punch-rose bg-rose-50 text-punch-rose' };
-    case 'PAYMENT_FAILED':
-      return {
-        label: 'Payment failed',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-    case 'LATE_PAYMENT_REFUND_REQUIRED':
-      return {
-        label: 'Late payment refund required',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-    case 'AMOUNT_MISMATCH':
-      return {
-        label: 'Amount mismatch',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-  }
 }
 
 interface CancelResponse {
@@ -160,9 +116,9 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
 
   const canCancel = Boolean(
     user?.role === 'CUSTOMER' &&
-      booking &&
-      (booking.status === 'PAID' || booking.status === 'PARTIALLY_REFUNDED') &&
-      paidSeats.length > 0,
+    booking &&
+    (booking.status === 'PAID' || booking.status === 'PARTIALLY_REFUNDED') &&
+    paidSeats.length > 0,
   );
 
   const ticketBySeatId = useMemo(() => {
@@ -200,9 +156,7 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
     setConfirmingCancel(false);
     setCancelError(null);
     setSelectedSeatCodes((prev) =>
-      prev.includes(seatCode)
-        ? prev.filter((c) => c !== seatCode)
-        : [...prev, seatCode],
+      prev.includes(seatCode) ? prev.filter((c) => c !== seatCode) : [...prev, seatCode],
     );
   };
 
@@ -293,9 +247,10 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
     );
   }
 
-  const badge = statusStyle(booking.status);
+  const badge = getBookingStatusStyle(booking.status);
   const backHref = user?.role === 'ORGANIZER' ? '/organizer' : '/bookings';
-  const backLabel = user?.role === 'ORGANIZER' ? 'Back to organizer dashboard' : 'Back to my bookings';
+  const backLabel =
+    user?.role === 'ORGANIZER' ? 'Back to organizer dashboard' : 'Back to my bookings';
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 pb-12">
@@ -319,12 +274,11 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
         </div>
 
         <p className="text-sm text-muted-ink">
-          {booking.event.venue
-            ? `${booking.event.venue.name}, ${booking.event.venue.city}`
-            : null}
+          {booking.event.venue ? `${booking.event.venue.name}, ${booking.event.venue.city}` : null}
         </p>
         <p className="text-sm font-medium text-ink tabular-nums">
-          {formatDateTime(booking.event.startsAt, booking.event.timezone)} ({booking.event.timezone})
+          {formatDateTime(booking.event.startsAt, booking.event.timezone, 'long', 'medium')} (
+          {booking.event.timezone})
         </p>
 
         <p className="text-xs text-muted-ink tabular-nums">
@@ -352,7 +306,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
         </section>
       )}
 
-      {(booking.status === 'EXPIRED' || (booking.status === 'HELD' && Boolean(countdown?.isExpired))) && (
+      {(booking.status === 'EXPIRED' ||
+        (booking.status === 'HELD' && Boolean(countdown?.isExpired))) && (
         <section
           role="alert"
           className="flex flex-col gap-3 rounded-md border border-punch-rose bg-rose-50 px-5 py-4 text-punch-rose sm:flex-row sm:items-center sm:justify-between"
@@ -380,7 +335,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
         >
           <p className="font-semibold">Late payment needs manual refund</p>
           <p className="mt-1">
-            Payment arrived after the hold expired and at least one seat was no longer available. Your payment has been flagged for organizer refund.
+            Payment arrived after the hold expired and at least one seat was no longer available.
+            Your payment has been flagged for organizer refund.
           </p>
         </div>
       )}
@@ -392,7 +348,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
         >
           <p className="font-semibold">Payment amount mismatch</p>
           <p className="mt-1">
-            The payment amount received did not match the booking total ({formatPoisha(booking.payablePoisha)}). This booking is flagged for review.
+            The payment amount received did not match the booking total (
+            {formatPoisha(booking.payablePoisha)}). This booking is flagged for review.
           </p>
         </div>
       )}
@@ -407,7 +364,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
             Cancelled {cancelSuccess.refundedSeats.map((s) => s.seatCode).join(', ')}
           </p>
           <p className="mt-1 tabular-nums">
-            Refund recorded: {formatPoisha(cancelSuccess.refundPoisha)}. Corresponding tickets are now marked void and the seats are available again.
+            Refund recorded: {formatPoisha(cancelSuccess.refundPoisha)}. Corresponding tickets are
+            now marked void and the seats are available again.
           </p>
         </div>
       )}
@@ -468,7 +426,9 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <label
-                              htmlFor={canCancel && isPaid ? `cancel-seat-${seat.seatCode}` : undefined}
+                              htmlFor={
+                                canCancel && isPaid ? `cancel-seat-${seat.seatCode}` : undefined
+                              }
                               className={`font-display text-base font-bold text-ink tabular-nums ${
                                 canCancel && isPaid ? 'cursor-pointer' : ''
                               }`}
@@ -505,7 +465,13 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
                               </span>
                               {ticket.voidedAt && (
                                 <span>
-                                  Voided {formatDateTime(ticket.voidedAt, booking.event.timezone)}
+                                  Voided{' '}
+                                  {formatDateTime(
+                                    ticket.voidedAt,
+                                    booking.event.timezone,
+                                    'long',
+                                    'medium',
+                                  )}
                                 </span>
                               )}
                             </div>
@@ -547,7 +513,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
                 Cancellation refund schedule
               </h2>
               <p className="mt-1 text-xs text-muted-ink">
-                Applied strictly to each seat net price using server time. Service fee and VAT are non-refundable.
+                Applied strictly to each seat net price using server time. Service fee and VAT are
+                non-refundable.
               </p>
               <ul className="mt-3 space-y-1.5 text-sm">
                 {refundPreview.tiers.map((tier, idx) => {
@@ -587,7 +554,9 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
               {booking.earlyBirdDiscountPoisha > 0 && (
                 <div className="flex justify-between text-boxwood">
                   <span>Early-bird discount</span>
-                  <span className="tabular-nums">-{formatPoisha(booking.earlyBirdDiscountPoisha)}</span>
+                  <span className="tabular-nums">
+                    -{formatPoisha(booking.earlyBirdDiscountPoisha)}
+                  </span>
                 </div>
               )}
               {booking.bookingDiscountPoisha > 0 && (
@@ -595,12 +564,16 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
                   <span>
                     Discount{booking.bookingDiscountCode ? ` (${booking.bookingDiscountCode})` : ''}
                   </span>
-                  <span className="tabular-nums">-{formatPoisha(booking.bookingDiscountPoisha)}</span>
+                  <span className="tabular-nums">
+                    -{formatPoisha(booking.bookingDiscountPoisha)}
+                  </span>
                 </div>
               )}
               <div className="flex justify-between">
                 <span className="text-muted-ink">Service fee</span>
-                <span className="tabular-nums text-ink">{formatPoisha(booking.serviceFeePoisha)}</span>
+                <span className="tabular-nums text-ink">
+                  {formatPoisha(booking.serviceFeePoisha)}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-ink">VAT</span>
@@ -635,16 +608,22 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
                   Cancel seats and refund preview
                 </h2>
                 <p className="mt-1 text-xs text-muted-ink tabular-nums">
-                  Current tier: <span className="font-semibold text-ink">{formatPercentFromBps(refundPreview.rateBps)}</span>{' '}
-                  ({refundPreview.hoursBeforeEvent >= 0
+                  Current tier:{' '}
+                  <span className="font-semibold text-ink">
+                    {formatPercentFromBps(refundPreview.rateBps)}
+                  </span>{' '}
+                  (
+                  {refundPreview.hoursBeforeEvent >= 0
                     ? `${Math.floor(refundPreview.hoursBeforeEvent)}h before event`
-                    : 'event started'})
+                    : 'event started'}
+                  )
                 </p>
               </div>
 
               {selectedSeatCodes.length === 0 ? (
                 <p className="text-xs text-muted-ink">
-                  Check one or more paid seats on the left to preview the refund before confirming cancellation.
+                  Check one or more paid seats on the left to preview the refund before confirming
+                  cancellation.
                 </p>
               ) : (
                 <div className="space-y-2 rounded border border-hairline bg-stock p-3 text-xs">
@@ -676,7 +655,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
                     Confirm cancelling {selectedSeatCodes.join(', ')}?
                   </p>
                   <p>
-                    These seats will be released immediately and their tickets will be permanently marked void.
+                    These seats will be released immediately and their tickets will be permanently
+                    marked void.
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -700,7 +680,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
               )}
 
               <p className="text-xs text-muted-ink">
-                Service fee and VAT are non-refundable. Final refund amount is calculated by the server at confirmation time.
+                Service fee and VAT are non-refundable. Final refund amount is calculated by the
+                server at confirmation time.
               </p>
             </div>
           )}

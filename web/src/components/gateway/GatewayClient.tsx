@@ -4,13 +4,10 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useServerClock } from '@/hooks/useServerClock';
 import { ApiError, apiFetch, formatPoisha } from '@/lib/api';
+import { getBookingStatusStyle } from '@/lib/format';
 import { BookingStatus } from '@/lib/types';
 
-type SimulateAction =
-  | 'SUCCEED'
-  | 'FAIL'
-  | 'SUCCEED_DUPLICATE'
-  | 'SUCCEED_LATE';
+type SimulateAction = 'SUCCEED' | 'FAIL' | 'SUCCEED_DUPLICATE' | 'SUCCEED_LATE';
 
 interface GatewayInfo {
   serverTime: string;
@@ -47,49 +44,6 @@ interface SimulateResponse {
   message: string;
 }
 
-function statusBadgeStyle(status: BookingStatus, isExpired: boolean): {
-  classes: string;
-  label: string;
-} {
-  if (status === 'PAID') {
-    return { classes: 'border-boxwood bg-emerald-50 text-boxwood', label: 'Paid' };
-  }
-  if (status === 'PARTIALLY_REFUNDED') {
-    return {
-      classes: 'border-stage-brass bg-amber-50 text-stage-brass',
-      label: 'Partially refunded',
-    };
-  }
-  if (status === 'HELD' && !isExpired) {
-    return { classes: 'border-boxwood bg-hall text-boxwood', label: 'Held' };
-  }
-  if (status === 'EXPIRED' || (status === 'HELD' && isExpired)) {
-    return { classes: 'border-punch-rose bg-rose-50 text-punch-rose', label: 'Expired' };
-  }
-  if (status === 'PAYMENT_FAILED') {
-    return {
-      classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      label: 'Payment failed',
-    };
-  }
-  if (status === 'LATE_PAYMENT_REFUND_REQUIRED') {
-    return {
-      classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      label: 'Late payment refund required',
-    };
-  }
-  if (status === 'AMOUNT_MISMATCH') {
-    return {
-      classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      label: 'Amount mismatch',
-    };
-  }
-  return {
-    classes: 'border-hairline bg-stock text-muted-ink',
-    label: status.replaceAll('_', ' ').toLowerCase(),
-  };
-}
-
 export function GatewayClient({ paymentRef }: { paymentRef: string }) {
   const [info, setInfo] = useState<GatewayInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,9 +76,7 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
         setRefreshing(true);
       }
       try {
-        const res = await apiFetch<GatewayInfo>(
-          `/gateway/${encodeURIComponent(paymentRef)}`,
-        );
+        const res = await apiFetch<GatewayInfo>(`/gateway/${encodeURIComponent(paymentRef)}`);
         setInfo(res);
         return res;
       } catch (err) {
@@ -163,10 +115,7 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
     info && (info.status === 'EXPIRED' || (info.status === 'HELD' && countdown?.isExpired)),
   );
   const isWarning = Boolean(
-    info?.status === 'HELD' &&
-      !isExpired &&
-      countdown &&
-      countdown.remainingSeconds <= 120,
+    info?.status === 'HELD' && !isExpired && countdown && countdown.remainingSeconds <= 120,
   );
 
   const pollStatusAfterSimulation = useCallback(
@@ -276,7 +225,7 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
     );
   }
 
-  const badge = statusBadgeStyle(info.status, isExpired);
+  const badge = getBookingStatusStyle(info.status, isExpired);
   const busy = submittingAction !== null;
 
   return (
@@ -298,15 +247,13 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
           Choose a payment outcome
         </h1>
         <p className="max-w-[65ch] text-sm text-muted-ink">
-          No real money is charged here. Each button queues a signed HMAC webhook through the BullMQ worker to the API.
+          No real money is charged here. Each button queues a signed HMAC webhook through the BullMQ
+          worker to the API.
         </p>
       </header>
 
       {/* Summary ticket stub */}
-      <section
-        aria-label="Payment summary"
-        className="rounded-md border border-hairline bg-hall"
-      >
+      <section aria-label="Payment summary" className="rounded-md border border-hairline bg-hall">
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <p className="font-display text-xl font-bold text-ink">{info.event.title}</p>
@@ -410,12 +357,11 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
           className="flex flex-col items-start rounded-md border border-hairline bg-hall p-5 text-left text-ink transition-colors hover:border-boxwood disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="font-display text-lg font-bold">
-            {submittingAction === 'SUCCEED_DUPLICATE'
-              ? 'Sending...'
-              : 'Send duplicate success'}
+            {submittingAction === 'SUCCEED_DUPLICATE' ? 'Sending...' : 'Send duplicate success'}
           </span>
           <span className="mt-1.5 text-xs leading-relaxed text-muted-ink">
-            Queues the same event_id twice to verify idempotent webhook deduplication and single ticket issuance.
+            Queues the same event_id twice to verify idempotent webhook deduplication and single
+            ticket issuance.
           </span>
         </button>
 
@@ -426,9 +372,7 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
           className="flex flex-col items-start rounded-md border border-stage-brass bg-amber-50 p-5 text-left text-stage-brass transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="font-display text-lg font-bold">
-            {submittingAction === 'SUCCEED_LATE'
-              ? 'Sending...'
-              : 'Succeed late (skip wait)'}
+            {submittingAction === 'SUCCEED_LATE' ? 'Sending...' : 'Succeed late (skip wait)'}
           </span>
           <span className="mt-1.5 text-xs leading-relaxed">
             {info.testHooksEnabled
@@ -441,10 +385,7 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
       {/* Optional test override for amount mismatch testing */}
       <section className="flex flex-col gap-3 rounded-md border border-hairline bg-hall p-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <label
-            htmlFor="amount-override"
-            className="block text-sm font-medium text-ink"
-          >
+          <label htmlFor="amount-override" className="block text-sm font-medium text-ink">
             Amount override in whole BDT (optional)
           </label>
           <p className="text-xs text-muted-ink">
@@ -472,9 +413,7 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
           className="rounded-md border border-hairline bg-hall"
         >
           <div className="border-b border-hairline px-5 py-3">
-            <h2 className="font-display text-base font-bold text-ink">
-              Queued webhook deliveries
-            </h2>
+            <h2 className="font-display text-base font-bold text-ink">Queued webhook deliveries</h2>
           </div>
           <ul className="divide-y divide-hairline text-sm">
             {history.map((item, idx) => (
@@ -483,9 +422,7 @@ export function GatewayClient({ paymentRef }: { paymentRef: string }) {
                   <span className="font-semibold text-ink">
                     {item.action} ({item.type})
                   </span>
-                  <span className="text-xs text-muted-ink tabular-nums">
-                    {item.eventId}
-                  </span>
+                  <span className="text-xs text-muted-ink tabular-nums">{item.eventId}</span>
                 </div>
                 <p className="text-xs text-muted-ink tabular-nums">
                   {item.message} Amount sent: {item.amountBdt} BDT.

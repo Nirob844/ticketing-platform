@@ -9,24 +9,13 @@ import { SeatLegend } from '@/components/seat-map/SeatLegend';
 import { SocketConnectionStatus, useSeatMapSocket } from '@/hooks/useSeatMapSocket';
 import { useServerClock } from '@/hooks/useServerClock';
 import { ApiError, apiFetch, formatPoisha } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import {
   EventSeatMapResponse,
   EventSeatMapSeat,
   SeatStateEvent,
   ValidationViolation,
 } from '@/lib/types';
-
-function formatEventDate(iso: string, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'long',
-      timeStyle: 'short',
-      timeZone: timezone,
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 function connectionBadge(status: SocketConnectionStatus): {
   dot: string;
@@ -76,9 +65,7 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
       setMapData(res);
       syncServerTime(res.serverTime);
       setActiveSectionCode((prev) =>
-        prev && res.sections.some((s) => s.code === prev)
-          ? prev
-          : res.sections[0]?.code ?? '',
+        prev && res.sections.some((s) => s.code === prev) ? prev : (res.sections[0]?.code ?? ''),
       );
     } catch (err) {
       setLoadError(
@@ -139,9 +126,7 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
     }
 
     // Clear conflict badge if a previously taken seat opens back up
-    const reopened = ev.changes
-      .filter((c) => c.status === 'AVAILABLE')
-      .map((c) => c.seatCode);
+    const reopened = ev.changes.filter((c) => c.status === 'AVAILABLE').map((c) => c.seatCode);
     if (reopened.length > 0) {
       const reopenSet = new Set(reopened);
       setConflictCodes((prev) => prev.filter((code) => !reopenSet.has(code)));
@@ -176,17 +161,15 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
   }, [mapData]);
 
   const activeSection = useMemo(
-    () => mapData?.sections.find((s) => s.code === activeSectionCode) ?? mapData?.sections[0] ?? null,
+    () =>
+      mapData?.sections.find((s) => s.code === activeSectionCode) ?? mapData?.sections[0] ?? null,
     [mapData, activeSectionCode],
   );
 
-  const hasCouponPromo = Boolean(
-    mapData?.event.promotions.some((p) => p.requiresCoupon),
-  );
+  const hasCouponPromo = Boolean(mapData?.event.promotions.some((p) => p.requiresCoupon));
 
   const selectedEstimatedGrossPoisha = useMemo(
-    () =>
-      selectedCodes.reduce((sum, code) => sum + (seatLookup.get(code)?.pricePoisha ?? 0), 0),
+    () => selectedCodes.reduce((sum, code) => sum + (seatLookup.get(code)?.pricePoisha ?? 0), 0),
     [selectedCodes, seatLookup],
   );
 
@@ -197,9 +180,7 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
     setConflictCodes((prev) => prev.filter((c) => c !== seatCode));
     setConflictMessage(null);
     setSelectedCodes((prev) =>
-      prev.includes(seatCode)
-        ? prev.filter((c) => c !== seatCode)
-        : [...prev, seatCode].sort(),
+      prev.includes(seatCode) ? prev.filter((c) => c !== seatCode) : [...prev, seatCode].sort(),
     );
   };
 
@@ -332,7 +313,8 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
             {mapData.event.venue.name}, {mapData.event.venue.city}
           </p>
           <p className="mt-0.5 text-sm font-medium text-ink tabular-nums">
-            {formatEventDate(mapData.event.startsAt, mapData.event.timezone)} ({mapData.event.timezone})
+            {formatDateTime(mapData.event.startsAt, mapData.event.timezone, 'long', 'short')} (
+            {mapData.event.timezone})
           </p>
         </div>
 
@@ -352,7 +334,8 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
           aria-live="polite"
           className="rounded-md border border-stage-brass bg-amber-50 px-4 py-3 text-sm font-medium text-stage-brass"
         >
-          Live connection interrupted. Reconnecting and syncing the latest seat changes automatically.
+          Live connection interrupted. Reconnecting and syncing the latest seat changes
+          automatically.
         </div>
       )}
 
@@ -427,11 +410,7 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
 
       {/* Section tabs (100% DB-driven — D5 mobile-first!) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="tablist"
-          aria-label="Event sections"
-          className="flex gap-2 overflow-x-auto pb-1"
-        >
+        <div role="tablist" aria-label="Event sections" className="flex gap-2 overflow-x-auto pb-1">
           {mapData.sections.map((sec) => {
             const active = activeSection?.code === sec.code;
             return (
@@ -527,7 +506,8 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
 
             {selectedCodes.length === 0 ? (
               <p className="mt-3 text-sm text-muted-ink">
-                Select available seats on the chart to estimate price and place an {holdMinutes}-minute hold.
+                Select available seats on the chart to estimate price and place an {holdMinutes}
+                -minute hold.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-hairline text-sm">
@@ -598,15 +578,12 @@ export function SeatMapClient({ eventId }: { eventId: string }) {
               onClick={() => void handleHoldSeats()}
               className="w-full rounded bg-boxwood px-4 py-2.5 text-sm font-semibold text-hall transition-colors hover:bg-boxwood-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {submitting
-                ? 'Holding seats...'
-                : user
-                  ? 'Hold seats'
-                  : 'Sign in to hold seats'}
+              {submitting ? 'Holding seats...' : user ? 'Hold seats' : 'Sign in to hold seats'}
             </button>
 
             <p className="text-xs text-muted-ink">
-              Final discounts, service fee, VAT, and payable total are calculated on the server when your hold starts.
+              Final discounts, service fee, VAT, and payable total are calculated on the server when
+              your hold starts.
             </p>
           </div>
         </aside>

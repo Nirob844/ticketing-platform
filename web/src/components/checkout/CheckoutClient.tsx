@@ -5,19 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useServerClock } from '@/hooks/useServerClock';
 import { ApiError, apiFetch, formatPoisha } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import { BookingDetail, BookingStatus } from '@/lib/types';
-
-function formatDateTime(iso: string, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'long',
-      timeStyle: 'medium',
-      timeZone: timezone,
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 function statusDescription(status: BookingStatus): {
   title: string;
@@ -112,18 +101,14 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
     void loadBooking();
   }, [loadBooking]);
 
-  const targetExpiry =
-    booking && booking.status === 'HELD' ? booking.holdExpiresAt : null;
+  const targetExpiry = booking && booking.status === 'HELD' ? booking.holdExpiresAt : null;
 
   const { countdown } = useServerClock(serverTime, targetExpiry);
 
   const isHeld = booking?.status === 'HELD';
-  const isExpired =
-    booking?.status === 'EXPIRED' || (isHeld && Boolean(countdown?.isExpired));
+  const isExpired = booking?.status === 'EXPIRED' || (isHeld && Boolean(countdown?.isExpired));
   const isActiveHold = Boolean(booking && isHeld && !isExpired);
-  const isWarning = Boolean(
-    isActiveHold && countdown && countdown.remainingSeconds <= 120,
-  );
+  const isWarning = Boolean(isActiveHold && countdown && countdown.remainingSeconds <= 120);
 
   if (loading) {
     return (
@@ -178,8 +163,7 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
   }
 
   const afterDiscountPoisha = booking.subtotalPoisha - booking.bookingDiscountPoisha;
-  const preRoundPoisha =
-    afterDiscountPoisha + booking.serviceFeePoisha + booking.vatPoisha;
+  const preRoundPoisha = afterDiscountPoisha + booking.serviceFeePoisha + booking.vatPoisha;
   const roundingPoisha = booking.payablePoisha - preRoundPoisha;
   const nonHeldBanner = !isHeld ? statusDescription(booking.status) : null;
 
@@ -200,7 +184,8 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
           {booking.event.venue ? `, ${booking.event.venue.name}` : ''}
         </p>
         <p className="text-sm font-medium text-ink tabular-nums">
-          {formatDateTime(booking.event.startsAt, booking.event.timezone)} ({booking.event.timezone})
+          {formatDateTime(booking.event.startsAt, booking.event.timezone, 'long', 'medium')} (
+          {booking.event.timezone})
         </p>
       </header>
 
@@ -217,9 +202,7 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
         >
           <div className="space-y-0.5">
             <p className="text-sm font-semibold">
-              {isWarning
-                ? 'Less than 2 minutes left to pay'
-                : 'Your seats are held for you'}
+              {isWarning ? 'Less than 2 minutes left to pay' : 'Your seats are held for you'}
             </p>
             <p className="text-xs opacity-90">
               {isWarning
@@ -245,7 +228,8 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
           <div>
             <h2 className="font-display text-lg font-bold">Hold expired</h2>
             <p className="mt-1 text-sm">
-              Your hold window ended and these seats have been released back to the seat map. Select available seats again to create a new hold.
+              Your hold window ended and these seats have been released back to the seat map. Select
+              available seats again to create a new hold.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -300,17 +284,10 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
 
       {/* Main layout: left seat breakdown, right ticket-stub pricing ledger */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
-        <section
-          aria-label="Held seats"
-          className="rounded-md border border-hairline bg-hall"
-        >
+        <section aria-label="Held seats" className="rounded-md border border-hairline bg-hall">
           <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
-            <h2 className="font-display text-lg font-bold text-ink">
-              Seats ({booking.seatCount})
-            </h2>
-            <span className="text-xs text-muted-ink tabular-nums">
-              Ref {booking.paymentRef}
-            </span>
+            <h2 className="font-display text-lg font-bold text-ink">Seats ({booking.seatCount})</h2>
+            <span className="text-xs text-muted-ink tabular-nums">Ref {booking.paymentRef}</span>
           </div>
 
           <div className="overflow-x-auto">
@@ -327,10 +304,8 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
               <tbody className="divide-y divide-hairline">
                 {booking.seats.map((seat) => {
                   const seatDiscount =
-                    (seat.earlyBirdDiscountPoisha ?? 0) +
-                    (seat.bookingDiscountSharePoisha ?? 0);
-                  const basePrice =
-                    seat.unitGrossPoisha ?? seat.netPricePoisha + seatDiscount;
+                    (seat.earlyBirdDiscountPoisha ?? 0) + (seat.bookingDiscountSharePoisha ?? 0);
+                  const basePrice = seat.unitGrossPoisha ?? seat.netPricePoisha + seatDiscount;
 
                   return (
                     <tr key={seat.id} className="text-ink">
@@ -358,28 +333,20 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
 
           <div className="border-t border-hairline px-5 py-3 text-xs text-muted-ink tabular-nums">
             Hold expires at{' '}
-            {formatDateTime(booking.holdExpiresAt, booking.event.timezone)} ({booking.event.timezone})
+            {formatDateTime(booking.holdExpiresAt, booking.event.timezone, 'long', 'medium')} (
+            {booking.event.timezone})
           </div>
         </section>
 
         {/* Perforated ticket-stub ledger */}
-        <aside
-          aria-label="Price breakdown"
-          className="rounded-md border border-hairline bg-hall"
-        >
+        <aside aria-label="Price breakdown" className="rounded-md border border-hairline bg-hall">
           <div className="space-y-3 p-5">
-            <h2 className="font-display text-lg font-bold text-ink">
-              Price breakdown
-            </h2>
+            <h2 className="font-display text-lg font-bold text-ink">Price breakdown</h2>
 
             <dl className="space-y-2.5 text-sm">
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-muted-ink">
-                  Seats total ({booking.seatCount})
-                </dt>
-                <dd className="tabular-nums text-ink">
-                  {formatPoisha(booking.grossPoisha)}
-                </dd>
+                <dt className="text-muted-ink">Seats total ({booking.seatCount})</dt>
+                <dd className="tabular-nums text-ink">{formatPoisha(booking.grossPoisha)}</dd>
               </div>
 
               {booking.earlyBirdDiscountPoisha > 0 && (
@@ -403,13 +370,9 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
                 <div className="flex items-baseline justify-between gap-2 text-boxwood">
                   <dt>
                     Discount
-                    {booking.bookingDiscountCode
-                      ? ` (${booking.bookingDiscountCode})`
-                      : ''}
+                    {booking.bookingDiscountCode ? ` (${booking.bookingDiscountCode})` : ''}
                   </dt>
-                  <dd className="tabular-nums">
-                    -{formatPoisha(booking.bookingDiscountPoisha)}
-                  </dd>
+                  <dd className="tabular-nums">-{formatPoisha(booking.bookingDiscountPoisha)}</dd>
                 </div>
               )}
 
@@ -422,16 +385,12 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
 
               <div className="flex items-baseline justify-between gap-2">
                 <dt className="text-muted-ink">Service fee</dt>
-                <dd className="tabular-nums text-ink">
-                  {formatPoisha(booking.serviceFeePoisha)}
-                </dd>
+                <dd className="tabular-nums text-ink">{formatPoisha(booking.serviceFeePoisha)}</dd>
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
                 <dt className="text-muted-ink">VAT</dt>
-                <dd className="tabular-nums text-ink">
-                  {formatPoisha(booking.vatPoisha)}
-                </dd>
+                <dd className="tabular-nums text-ink">{formatPoisha(booking.vatPoisha)}</dd>
               </div>
 
               {roundingPoisha !== 0 && (
@@ -478,8 +437,8 @@ export function CheckoutClient({ bookingId }: { bookingId: string }) {
             )}
 
             <p className="text-xs leading-relaxed text-muted-ink">
-              Service fee and VAT are non-refundable if seats are cancelled later.
-              Refund percentage follows the event schedule from the server clock.
+              Service fee and VAT are non-refundable if seats are cancelled later. Refund percentage
+              follows the event schedule from the server clock.
             </p>
           </div>
         </aside>

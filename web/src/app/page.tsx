@@ -3,19 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch, formatPoisha } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import { EventSummary } from '@/lib/types';
-
-function formatEventDate(iso: string, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'long',
-      timeStyle: 'short',
-      timeZone: timezone,
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 export default function HomePage() {
   const [events, setEvents] = useState<EventSummary[]>([]);
@@ -48,7 +37,8 @@ export default function HomePage() {
           Live events
         </h1>
         <p className="mt-2 text-base leading-relaxed text-muted-ink">
-          Choose an event to inspect live seat availability, place an 8-minute hold, and complete payment.
+          Choose an event to inspect live seat availability, place an 8-minute hold, and complete
+          payment.
         </p>
       </header>
 
@@ -79,7 +69,8 @@ export default function HomePage() {
         <section className="rounded-md border border-hairline bg-hall p-8">
           <h2 className="font-display text-xl font-semibold text-ink">No published events</h2>
           <p className="mt-1.5 text-sm text-muted-ink">
-            There are no open events available for booking right now. Check back after the organizer publishes a schedule.
+            There are no open events available for booking right now. Check back after the organizer
+            publishes a schedule.
           </p>
         </section>
       )}
@@ -102,7 +93,7 @@ export default function HomePage() {
                       {ev.venue.name}, {ev.venue.city}
                     </p>
                     <p className="mt-0.5 text-sm font-medium text-ink tabular-nums">
-                      {formatEventDate(ev.startsAt, ev.timezone)} ({ev.timezone})
+                      {formatDateTime(ev.startsAt, ev.timezone, 'long', 'short')} ({ev.timezone})
                     </p>
                   </div>
 

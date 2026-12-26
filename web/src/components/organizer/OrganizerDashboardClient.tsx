@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { ApiError, apiFetch, formatPoisha } from '@/lib/api';
+import { formatDateTime, getBookingStatusStyle } from '@/lib/format';
 import { BookingStatus, EventSummary } from '@/lib/types';
 
 interface DailyRevenueResponse {
@@ -90,52 +91,6 @@ function toDhakaDateString(date: Date): string {
 function addDays(dateStr: string, days: number): string {
   const base = new Date(`${dateStr}T00:00:00+06:00`);
   return toDhakaDateString(new Date(base.getTime() + days * 86_400_000));
-}
-
-function formatDateTimeDhaka(iso: string | null): string {
-  if (!iso) return '-';
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Dhaka',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
-
-function statusBadgeStyle(status: BookingStatus): { label: string; classes: string } {
-  switch (status) {
-    case 'PAID':
-      return { label: 'Paid', classes: 'border-boxwood bg-emerald-50 text-boxwood' };
-    case 'PARTIALLY_REFUNDED':
-      return {
-        label: 'Partially refunded',
-        classes: 'border-stage-brass bg-amber-50 text-stage-brass',
-      };
-    case 'HELD':
-      return { label: 'Held', classes: 'border-boxwood bg-hall text-boxwood' };
-    case 'EXPIRED':
-      return { label: 'Expired', classes: 'border-hairline bg-stock text-muted-ink' };
-    case 'CANCELLED':
-      return { label: 'Cancelled', classes: 'border-punch-rose bg-rose-50 text-punch-rose' };
-    case 'PAYMENT_FAILED':
-      return {
-        label: 'Payment failed',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-    case 'LATE_PAYMENT_REFUND_REQUIRED':
-      return {
-        label: 'Late payment refund required',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-    case 'AMOUNT_MISMATCH':
-      return {
-        label: 'Amount mismatch',
-        classes: 'border-punch-rose bg-rose-50 text-punch-rose',
-      };
-  }
 }
 
 export function OrganizerDashboardClient() {
@@ -425,7 +380,8 @@ export function OrganizerDashboardClient() {
             Organizer dashboard
           </h1>
           <p className="mt-1 text-sm text-muted-ink">
-            Daily revenue in Asia/Dhaka time, section occupancy, refunds, and searchable booking ledger.
+            Daily revenue in Asia/Dhaka time, section occupancy, refunds, and searchable booking
+            ledger.
           </p>
         </div>
         <button
@@ -476,13 +432,8 @@ export function OrganizerDashboardClient() {
               >
                 {initialEventOverride &&
                   !events.some(
-                    (ev) =>
-                      ev.id === initialEventOverride || ev.slug === initialEventOverride,
-                  ) && (
-                    <option value={initialEventOverride}>
-                      {initialEventOverride}
-                    </option>
-                  )}
+                    (ev) => ev.id === initialEventOverride || ev.slug === initialEventOverride,
+                  ) && <option value={initialEventOverride}>{initialEventOverride}</option>}
                 {events.map((ev) => (
                   <option key={ev.id} value={ev.id}>
                     {ev.title} ({ev.venue.city})
@@ -508,10 +459,7 @@ export function OrganizerDashboardClient() {
             </div>
 
             <div>
-              <label
-                htmlFor="range-end"
-                className="mb-1 block text-xs font-medium text-muted-ink"
-              >
+              <label htmlFor="range-end" className="mb-1 block text-xs font-medium text-muted-ink">
                 End date (Dhaka)
               </label>
               <input
@@ -586,12 +534,11 @@ export function OrganizerDashboardClient() {
                 className="flex flex-wrap items-center justify-between gap-2 border-t border-punch-rose/20 pt-1.5 first:border-t-0 first:pt-0"
               >
                 <span className="tabular-nums">
-                  <span className="font-semibold">{item.paymentRef}</span> ({item.status.replaceAll('_', ' ').toLowerCase()}) for {item.customerEmail}, {formatPoisha(item.payablePoisha)}
+                  <span className="font-semibold">{item.paymentRef}</span> (
+                  {item.status.replaceAll('_', ' ').toLowerCase()}) for {item.customerEmail},{' '}
+                  {formatPoisha(item.payablePoisha)}
                 </span>
-                <Link
-                  href={`/bookings/${item.id}`}
-                  className="text-xs font-semibold underline"
-                >
+                <Link href={`/bookings/${item.id}`} className="text-xs font-semibold underline">
                   Inspect booking
                 </Link>
               </li>
@@ -662,12 +609,11 @@ export function OrganizerDashboardClient() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
           <div>
-            <h2 className="font-display text-lg font-bold text-ink">
-              Daily revenue (Asia/Dhaka)
-            </h2>
+            <h2 className="font-display text-lg font-bold text-ink">Daily revenue (Asia/Dhaka)</h2>
             {dailyRevenue && (
               <p className="text-xs text-muted-ink tabular-nums">
-                {dailyRevenue.range.startDate} to {dailyRevenue.range.endDate} ({dailyRevenue.days.length} days, {zeroSalesDaysCount} zero-sales)
+                {dailyRevenue.range.startDate} to {dailyRevenue.range.endDate} (
+                {dailyRevenue.days.length} days, {zeroSalesDaysCount} zero-sales)
               </p>
             )}
           </div>
@@ -678,9 +624,7 @@ export function OrganizerDashboardClient() {
             <div className="h-44 animate-pulse rounded bg-stock" />
           </div>
         ) : !dailyRevenue || dailyRevenue.days.length === 0 ? (
-          <p className="p-6 text-sm text-muted-ink">
-            No days returned for this range.
-          </p>
+          <p className="p-6 text-sm text-muted-ink">No days returned for this range.</p>
         ) : (
           <div className="max-h-96 overflow-auto">
             <table className="w-full text-left text-sm">
@@ -700,10 +644,7 @@ export function OrganizerDashboardClient() {
                       : 0;
                   const isZero = day.bookings === 0;
                   return (
-                    <tr
-                      key={day.date}
-                      className={isZero ? 'text-muted-ink' : 'text-ink'}
-                    >
+                    <tr key={day.date} className={isZero ? 'text-muted-ink' : 'text-ink'}>
                       <td className="whitespace-nowrap px-5 py-2 font-medium tabular-nums">
                         {day.date}
                       </td>
@@ -736,9 +677,7 @@ export function OrganizerDashboardClient() {
         className="rounded-md border border-hairline bg-hall"
       >
         <div className="border-b border-hairline px-5 py-3.5">
-          <h2 className="font-display text-lg font-bold text-ink">
-            Section occupancy and refunds
-          </h2>
+          <h2 className="font-display text-lg font-bold text-ink">Section occupancy and refunds</h2>
         </div>
 
         {metricsLoading && !occupancy ? (
@@ -767,9 +706,7 @@ export function OrganizerDashboardClient() {
                       {sec.seatsSold.toLocaleString('en-US')} /{' '}
                       {sec.totalSeats.toLocaleString('en-US')} sold
                     </span>
-                    <span className="font-semibold text-boxwood">
-                      {sec.occupancyPercent}%
-                    </span>
+                    <span className="font-semibold text-boxwood">{sec.occupancyPercent}%</span>
                   </div>
                   <div
                     role="progressbar"
@@ -802,10 +739,7 @@ export function OrganizerDashboardClient() {
       </section>
 
       {/* Report 3: Searchable/filterable keyset booking list */}
-      <section
-        aria-label="Booking list"
-        className="rounded-md border border-hairline bg-hall"
-      >
+      <section aria-label="Booking list" className="rounded-md border border-hairline bg-hall">
         <div className="space-y-4 border-b border-hairline px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold text-ink">Bookings</h2>
@@ -904,9 +838,7 @@ export function OrganizerDashboardClient() {
             <div className="h-10 animate-pulse rounded bg-stock" />
           </div>
         ) : !bookingsReport || bookingsReport.bookings.length === 0 ? (
-          <p className="p-6 text-sm text-muted-ink">
-            No bookings matched your current filters.
-          </p>
+          <p className="p-6 text-sm text-muted-ink">No bookings matched your current filters.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -924,7 +856,7 @@ export function OrganizerDashboardClient() {
               </thead>
               <tbody className="divide-y divide-hairline">
                 {bookingsReport.bookings.map((row) => {
-                  const badge = statusBadgeStyle(row.status);
+                  const badge = getBookingStatusStyle(row.status);
                   return (
                     <tr key={row.id} className="text-ink hover:bg-stock/50">
                       <td className="whitespace-nowrap px-5 py-3 font-medium tabular-nums">
@@ -945,12 +877,10 @@ export function OrganizerDashboardClient() {
                         {formatPoisha(row.payablePoisha)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-stage-brass">
-                        {row.totalRefundedPoisha > 0
-                          ? formatPoisha(row.totalRefundedPoisha)
-                          : '-'}
+                        {row.totalRefundedPoisha > 0 ? formatPoisha(row.totalRefundedPoisha) : '-'}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-ink tabular-nums">
-                        {formatDateTimeDhaka(row.createdAt)}
+                        {formatDateTime(row.createdAt, 'Asia/Dhaka')}
                       </td>
                       <td className="whitespace-nowrap px-5 py-3 text-right">
                         <Link
