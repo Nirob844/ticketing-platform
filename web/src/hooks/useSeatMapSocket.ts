@@ -6,11 +6,7 @@ import { WS_BASE_URL, apiFetch } from '@/lib/api';
 import { SeatEventsResponse, SeatStateEvent } from '@/lib/types';
 
 export type SocketConnectionStatus =
-  | 'idle'
-  | 'connecting'
-  | 'connected'
-  | 'reconnecting'
-  | 'disconnected';
+  'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 interface UseSeatMapSocketOptions {
   eventId: string | null;
@@ -44,6 +40,8 @@ export function useSeatMapSocket({
   const [lastSeq, setLastSeq] = useState<number>(initialSeq);
 
   const lastSeqRef = useRef<number>(initialSeq);
+  const initialSeqRef = useRef<number>(initialSeq);
+  initialSeqRef.current = initialSeq;
   const catchingUpRef = useRef<boolean>(false);
   const hasConnectedOnceRef = useRef<boolean>(false);
   const onDeltaRef = useRef(onDelta);
@@ -100,8 +98,8 @@ export function useSeatMapSocket({
       return;
     }
 
-    lastSeqRef.current = initialSeq;
-    setLastSeq(initialSeq);
+    lastSeqRef.current = initialSeqRef.current;
+    setLastSeq(initialSeqRef.current);
     hasConnectedOnceRef.current = false;
     setStatus('connecting');
 
