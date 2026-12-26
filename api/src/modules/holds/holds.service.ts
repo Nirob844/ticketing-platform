@@ -11,6 +11,7 @@ import { ClockService } from '../../common/clock/clock.service';
 import { SeatEventBusService } from '../../common/events-bus/seat-event-bus.service';
 import { SeatChangeItem, SeatStateEventPayload } from '../../common/events-bus/seat-event.types';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { eventIdOrSlugWhere } from '../../common/utils/identifier.util';
 import { SessionData } from '../auth';
 import {
   PricingConfigInput,
@@ -23,8 +24,6 @@ import { CreateHoldDto } from './dto/create-hold.dto';
 import { expireStaleHoldsInLockedRows } from './utils/hold-expiry.util';
 import { HoldRateLimiterService } from './services/hold-rate-limiter.service';
 import { RowSeatState, validateHoldRules } from './validators/lonely-seat.validator';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface HoldResponseResult {
   statusCode: number;
@@ -96,9 +95,7 @@ export class HoldsService {
           }
 
           // 2. Resolve event, pricing config & promotions (hash against canonical UUID)
-          const eventWhere = UUID_REGEX.test(dto.eventId)
-            ? { id: dto.eventId }
-            : { slug: dto.eventId };
+          const eventWhere = eventIdOrSlugWhere(dto.eventId);
           const event = await tx.event.findFirst({
             where: eventWhere,
             include: {
@@ -119,7 +116,8 @@ export class HoldsService {
               if (existingKey.requestHash !== requestHash) {
                 throw new ConflictException({
                   code: 'IDEMPOTENCY_KEY_REUSED',
-                  message: 'This Idempotency-Key was already used with a different request payload.',
+                  message:
+                    'This Idempotency-Key was already used with a different request payload.',
                 });
               }
               return {

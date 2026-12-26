@@ -14,10 +14,9 @@ import { Server, Socket } from 'socket.io';
 import { SeatEventBusService } from '../../common/events-bus/seat-event-bus.service';
 import { SeatStateEventPayload } from '../../common/events-bus/seat-event.types';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { eventIdOrSlugWhere } from '../../common/utils/identifier.util';
 import { SEAT_EVENTS_REDIS_CHANNEL } from '../../worker/queues';
 import { SessionData, SessionService } from '../auth';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parseCookies(header: string | undefined): Record<string, string> {
   const result: Record<string, string> = {};
@@ -114,7 +113,7 @@ export class RealtimeGateway
       return { ok: false, error: 'eventId is required' };
     }
 
-    const where = UUID_REGEX.test(rawId) ? { id: rawId } : { slug: rawId };
+    const where = eventIdOrSlugWhere(rawId);
     const event = await this.prisma.event.findFirst({
       where,
       select: { id: true, currentSeq: true, isTestEvent: true, organizerId: true },

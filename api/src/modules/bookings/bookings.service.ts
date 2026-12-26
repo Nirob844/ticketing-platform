@@ -4,22 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  BookingSeatStatus,
-  BookingStatus,
-  Prisma,
-  TicketStatus,
-  UserRole,
-} from '@prisma/client';
+import { BookingSeatStatus, BookingStatus, Prisma, TicketStatus, UserRole } from '@prisma/client';
 import { ClockService } from '../../common/clock/clock.service';
 import { SeatEventBusService } from '../../common/events-bus/seat-event-bus.service';
 import { SeatChangeItem, SeatStateEventPayload } from '../../common/events-bus/seat-event.types';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { isUuid } from '../../common/utils/identifier.util';
 import { SessionData } from '../auth';
 import { RefundTier, calculateSeatRefund } from '../pricing';
 import { CancelBookingDto } from './dto/cancel-booking.dto';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CANCELLABLE_BOOKING_STATES: BookingStatus[] = [
   BookingStatus.PAID,
@@ -35,7 +28,7 @@ export class BookingsService {
   ) {}
 
   private assertUuid(id: string): void {
-    if (!UUID_REGEX.test(id)) {
+    if (!isUuid(id)) {
       throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found.' });
     }
   }
@@ -47,12 +40,12 @@ export class BookingsService {
         ? {
             event: {
               organizerId: user.userId,
-              ...(eventIdFilter && UUID_REGEX.test(eventIdFilter) ? { id: eventIdFilter } : {}),
+              ...(eventIdFilter && isUuid(eventIdFilter) ? { id: eventIdFilter } : {}),
             },
           }
         : {
             customerId: user.userId,
-            ...(eventIdFilter && UUID_REGEX.test(eventIdFilter) ? { eventId: eventIdFilter } : {}),
+            ...(eventIdFilter && isUuid(eventIdFilter) ? { eventId: eventIdFilter } : {}),
           };
 
     const bookings = await this.prisma.booking.findMany({
@@ -100,7 +93,10 @@ export class BookingsService {
         id: b.id,
         eventId: b.eventId,
         paymentRef: b.paymentRef,
-        status: b.status === BookingStatus.HELD && b.holdExpiresAt <= now ? BookingStatus.EXPIRED : b.status,
+        status:
+          b.status === BookingStatus.HELD && b.holdExpiresAt <= now
+            ? BookingStatus.EXPIRED
+            : b.status,
         couponCode: b.couponCode,
         seatCount: b.seatCount,
         grossPoisha: b.grossPoisha,
@@ -188,7 +184,8 @@ export class BookingsService {
         ? BookingStatus.EXPIRED
         : booking.status;
 
-    const refundTiers = (booking.event.pricingConfig?.refundTiersJson ?? []) as unknown as RefundTier[];
+    const refundTiers = (booking.event.pricingConfig?.refundTiersJson ??
+      []) as unknown as RefundTier[];
 
     return {
       serverTime: now.toISOString(),
@@ -259,7 +256,11 @@ export class BookingsService {
         ? [...new Set(dto.seatCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))]
         : null;
 
-    if (dto.seatCodes && dto.seatCodes.length > 0 && (!requestedCodes || requestedCodes.length === 0)) {
+    if (
+      dto.seatCodes &&
+      dto.seatCodes.length > 0 &&
+      (!requestedCodes || requestedCodes.length === 0)
+    ) {
       throw new BadRequestException({
         code: 'EMPTY_SEATS',
         message: 'Provide at least one valid seat code to cancel.',
@@ -370,7 +371,8 @@ export class BookingsService {
         }
 
         // 5. Compute tiered refund from DB policy (service fee & VAT non-refundable)
-        const refundTiers = (meta.event.pricingConfig?.refundTiersJson ?? []) as unknown as RefundTier[];
+        const refundTiers = (meta.event.pricingConfig?.refundTiersJson ??
+          []) as unknown as RefundTier[];
         let refundTotalThisCall = 0;
         const refundedSeats: Array<{
           seatCode: string;
@@ -428,13 +430,11 @@ export class BookingsService {
         });
 
         // 7. Update booking aggregate status & total refunded
-        const remainingPaidCount = freshSeats.length - (
-          freshSeats.filter((s) => s.status !== BookingSeatStatus.PAID).length + targets.length
-        );
+        const remainingPaidCount =
+          freshSeats.length -
+          (freshSeats.filter((s) => s.status !== BookingSeatStatus.PAID).length + targets.length);
         const newStatus =
-          remainingPaidCount === 0
-            ? BookingStatus.CANCELLED
-            : BookingStatus.PARTIALLY_REFUNDED;
+          remainingPaidCount === 0 ? BookingStatus.CANCELLED : BookingStatus.PARTIALLY_REFUNDED;
         const newTotalRefunded = freshBooking.total_refunded_poisha + refundTotalThisCall;
 
         await tx.booking.update({

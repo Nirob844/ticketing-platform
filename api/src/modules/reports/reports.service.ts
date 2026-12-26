@@ -1,14 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { BookingStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { eventIdOrSlugWhere, isUuid } from '../../common/utils/identifier.util';
 import { SessionData } from '../auth';
-import {
-  BookingListQueryDto,
-  OptionalDateRangeQueryDto,
-} from './dto/booking-list-query.dto';
+import { BookingListQueryDto, OptionalDateRangeQueryDto } from './dto/booking-list-query.dto';
 import { DateRangeQueryDto } from './dto/date-range.dto';
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
 
@@ -22,9 +19,7 @@ export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async resolveOwnedEvent(organizer: SessionData, eventIdOrSlug: string) {
-    const where = UUID_REGEX.test(eventIdOrSlug)
-      ? { id: eventIdOrSlug }
-      : { slug: eventIdOrSlug };
+    const where = eventIdOrSlugWhere(eventIdOrSlug);
     const event = await this.prisma.event.findFirst({
       where,
       select: { id: true, slug: true, title: true, organizerId: true, timezone: true },
@@ -76,12 +71,14 @@ export class ReportsService {
   private decodeCursor(raw?: string): KeysetCursor | null {
     if (!raw) return null;
     try {
-      const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Partial<KeysetCursor>;
+      const parsed = JSON.parse(
+        Buffer.from(raw, 'base64url').toString('utf8'),
+      ) as Partial<KeysetCursor>;
       if (
         typeof parsed.createdAt !== 'string' ||
         Number.isNaN(new Date(parsed.createdAt).getTime()) ||
         typeof parsed.id !== 'string' ||
-        !UUID_REGEX.test(parsed.id)
+        !isUuid(parsed.id)
       ) {
         throw new Error('Invalid cursor fields');
       }
@@ -277,8 +274,7 @@ export class ReportsService {
       totals: {
         totalSeats,
         seatsSold: totalSold,
-        occupancyPercent:
-          totalSeats > 0 ? Number(((totalSold / totalSeats) * 100).toFixed(2)) : 0,
+        occupancyPercent: totalSeats > 0 ? Number(((totalSold / totalSeats) * 100).toFixed(2)) : 0,
         refundsPaidCount: totalRefundCount,
         refundsPaidPoisha: totalRefundPoisha,
       },
@@ -316,20 +312,22 @@ export class ReportsService {
         startDate: query.startDate,
         endDate: query.endDate,
       });
-      conditions.push(Prisma.sql`b.created_at >= ${utcStart} AND b.created_at < ${utcEndExclusive}`);
+      conditions.push(
+        Prisma.sql`b.created_at >= ${utcStart} AND b.created_at < ${utcEndExclusive}`,
+      );
     } else if (query.startDate) {
       const utcStart = new Date(`${query.startDate}T00:00:00+06:00`);
       conditions.push(Prisma.sql`b.created_at >= ${utcStart}`);
     } else if (query.endDate) {
-      const utcEndExclusive = new Date(new Date(`${query.endDate}T00:00:00+06:00`).getTime() + MS_PER_DAY);
+      const utcEndExclusive = new Date(
+        new Date(`${query.endDate}T00:00:00+06:00`).getTime() + MS_PER_DAY,
+      );
       conditions.push(Prisma.sql`b.created_at < ${utcEndExclusive}`);
     }
 
     if (cursor) {
       const cursorDate = new Date(cursor.createdAt);
-      conditions.push(
-        Prisma.sql`(b.created_at, b.id) < (${cursorDate}, ${cursor.id}::uuid)`,
-      );
+      conditions.push(Prisma.sql`(b.created_at, b.id) < (${cursorDate}, ${cursor.id}::uuid)`);
     }
 
     const whereSql = Prisma.join(conditions, ' AND ');

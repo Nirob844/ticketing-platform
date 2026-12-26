@@ -1,8 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClockService } from '../../common/clock/clock.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { eventIdOrSlugWhere } from '../../common/utils/identifier.util';
 
 @Injectable()
 export class EventsService {
@@ -12,9 +11,7 @@ export class EventsService {
   ) {}
 
   private async resolveEvent(eventIdOrSlug: string) {
-    const where = UUID_REGEX.test(eventIdOrSlug)
-      ? { id: eventIdOrSlug }
-      : { slug: eventIdOrSlug };
+    const where = eventIdOrSlugWhere(eventIdOrSlug);
     const event = await this.prisma.event.findFirst({
       where,
       include: {
