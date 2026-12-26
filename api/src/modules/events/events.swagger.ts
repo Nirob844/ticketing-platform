@@ -15,3 +15,12 @@ export const ApiGetEventSeatsDoc = () =>
     ApiOkResponse({ description: 'Seat map snapshot with currentSeq and serverTime' }),
     ApiNotFoundResponse({ description: 'Event not found' }),
   );
+
+export const ApiGetSeatEventsDoc = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Fetch missed seat state deltas after a sequence number (D6 reconnect catch-up)',
+    }),
+    ApiOkResponse({ description: 'Ordered sanitized delta events or requiresSnapshot=true' }),
+    ApiNotFoundResponse({ description: 'Event not found' }),
+  );

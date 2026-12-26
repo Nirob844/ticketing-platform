@@ -180,4 +180,57 @@ export class EventsService {
       }),
     };
   }
+
+  /**
+   * Delta catch-up endpoint for reconnecting WebSocket clients (D6, TC-21).
+   * Strips internal bookingId so one customer's booking ID never leaks to other browsers.
+   */
+  async getSeatEventsSince(eventIdOrSlug: string, afterSeq = 0) {
+    const event = await this.resolveEvent(eventIdOrSlug);
+    const safeAfterSeq = Number.isInteger(afterSeq) && afterSeq >= 0 ? afterSeq : 0;
+
+    const MAX_DELTA_BATCH = 500;
+    const gap = event.currentSeq - safeAfterSeq;
+    if (gap > MAX_DELTA_BATCH) {
+      return {
+        eventId: event.id,
+        currentSeq: event.currentSeq,
+        requiresSnapshot: true,
+        events: [],
+      };
+    }
+
+    const deltas = await this.prisma.seatStateEvent.findMany({
+      where: {
+        eventId: event.id,
+        seq: { gt: safeAfterSeq },
+      },
+      orderBy: { seq: 'asc' },
+    });
+
+    return {
+      eventId: event.id,
+      currentSeq: event.currentSeq,
+      requiresSnapshot: false,
+      events: deltas.map((d) => {
+        const rawChanges = Array.isArray(d.changes) ? d.changes : [];
+        return {
+          eventId: d.eventId,
+          seq: d.seq,
+          reason: d.reason,
+          createdAt: d.createdAt.toISOString(),
+          changes: rawChanges.map((item) => {
+            const c = item as Record<string, unknown>;
+            return {
+              seatId: c.seatId,
+              seatCode: c.seatCode,
+              rowId: c.rowId,
+              sectionId: c.sectionId,
+              status: c.status,
+            };
+          }),
+        };
+      }),
+    };
+  }
 }
