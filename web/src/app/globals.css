@@ -7,6 +7,36 @@
 }
 
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: #f4f7f6;
+  color: #10201c;
+}
+
+*:focus-visible {
+  outline: 2px solid #1e5b4c;
+  outline-offset: 2px;
+}
+
+.seat-hatched {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #fef3c7,
+    #fef3c7 5px,
+    #fde68a 5px,
+    #fde68a 10px
+  );
+}
+
+.ticket-perforated-top {
+  border-top: 1px dashed #d2ddd9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
