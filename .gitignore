@@ -24,6 +24,7 @@ api/dist/
 web/.next/
 web/out/
 *.tsbuildinfo
+next-env.d.ts
 
 # Test & coverage outputs
 coverage/

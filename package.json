@@ -25,6 +25,10 @@
     "test:all": "npm --prefix api run test:all",
     "test:unit": "npm --prefix api run test:unit",
     "test:integration": "npm --prefix api run test:integration",
-    "lint": "npm --prefix api run lint && npm --prefix web run lint"
+    "lint": "npm --prefix api run lint && npm --prefix web run lint",
+    "eslint": "npm --prefix api run eslint && npm --prefix web run eslint",
+    "eslint:fix": "npm --prefix api run eslint:fix && npm --prefix web run eslint:fix",
+    "format": "npm --prefix api run format && npm --prefix web run format",
+    "format:check": "npm --prefix api run format:check && npm --prefix web run format:check"
   }
 }
