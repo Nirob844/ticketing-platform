@@ -8,12 +8,17 @@ import { validateEnv } from './common/config/env.validation';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { httpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
+import { RedisIoAdapter } from './modules/realtime/redis-io.adapter';
 
 async function bootstrap(): Promise<void> {
   validateEnv();
 
   // rawBody: true preserves exact request bytes for HMAC-SHA256 webhook verification (TC-19)
   const app = await NestFactory.create(AppModule, { rawBody: true });
+
+  const redisIoAdapter = new RedisIoAdapter(app);
+  await redisIoAdapter.connectToRedis();
+  app.useWebSocketAdapter(redisIoAdapter);
 
   app.enableShutdownHooks();
   app.use(requestIdMiddleware);
