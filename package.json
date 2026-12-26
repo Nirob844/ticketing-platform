@@ -19,6 +19,7 @@
     "db:migrate": "docker compose exec api npx prisma migrate deploy",
     "db:seed": "docker compose exec api npx tsx prisma/seed.ts",
     "db:seed:large": "docker compose exec api npx tsx src/scripts/seed-large-event.ts",
+    "db:studio": "sh -c 'set -a && . ./.env && set +a && cd api && ./node_modules/.bin/prisma studio'",
     "db:psql": "docker compose exec postgres psql -U ticketing -d ticketing",
     "answers": "docker compose exec api npx tsx src/scripts/answers.ts",
     "test:all": "npm --prefix api run test:all",
