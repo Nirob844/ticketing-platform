@@ -1,0 +1,149 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-checks:
+    name: API lint, build & tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ticketing
+          POSTGRES_PASSWORD: ticketing_dev_password
+          POSTGRES_DB: ticketing
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U ticketing -d ticketing"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://ticketing:ticketing_dev_password@localhost:5433/ticketing?schema=public
+      REDIS_URL: redis://localhost:6380
+      PAYMENT_WEBHOOK_SECRET: whsec_fullstack_test
+      ENABLE_TEST_HOOKS: 'true'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install dependencies
+        working-directory: api
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: api
+        run: npx prisma generate
+
+      - name: Apply migrations and seed
+        working-directory: api
+        run: |
+          npx prisma migrate deploy
+          npx tsx prisma/seed.ts
+
+      - name: TypeScript check, ESLint & Prettier
+        working-directory: api
+        run: |
+          npm run lint
+          npm run eslint
+          npm run format:check
+
+      - name: Build API
+        working-directory: api
+        run: npm run build
+
+      - name: Run unit tests (TC-01..TC-04, TC-08..TC-13, auth)
+        working-directory: api
+        run: npm run test:unit
+
+      - name: Run real-Postgres integration tests (TC-05..TC-07, TC-14..TC-20)
+        working-directory: api
+        run: npx jest --testPathPattern="test/integration/(holds|payments)" --runInBand
+
+  web-checks:
+    name: Web lint, format & build
+    runs-on: ubuntu-latest
+
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NEXT_PUBLIC_WS_URL: http://localhost:3001
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: TypeScript check, ESLint & Prettier
+        working-directory: web
+        run: |
+          npm run lint
+          npm run eslint
+          npm run format:check
+
+      - name: Build Next.js app
+        working-directory: web
+        run: npm run build
+
+  deploy:
+    name: Deploy to VPS
+    needs: [api-checks, web-checks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy over SSH (skips if VPS secrets are not set)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "VPS_HOST or VPS_SSH_KEY secret is not configured; skipping deploy."
+            exit 0
+          fi
+          USER_NAME="${VPS_USER:-root}"
+          PORT_NUM="${VPS_PORT:-22}"
+          APP_DIR="${VPS_APP_DIR:-/opt/apps/ticketing-platform}"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$PORT_NUM" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "$PORT_NUM" "$USER_NAME@$VPS_HOST" \
+            "cd '$APP_DIR' && git pull origin main && docker compose up --build -d && curl -sf http://127.0.0.1:3001/health"
+          rm -f ~/.ssh/deploy_key

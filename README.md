@@ -170,8 +170,10 @@ Last full run of `npm run test:all` (28 Dec 2026): **6/6 suites, 35/35 tests pas
 All mandatory parts (**A–G**), docs, screenshots, and `TC-01`–`TC-22` are done.
 
 Left out on purpose (optional bonuses):
-- GitHub Actions CI workflow
 - Waiting list on hold expiry
+
+CI/CD note:
+- `.github/workflows/ci.yml` runs API (`tsc`, ESLint, Prettier, build, unit tests, real-Postgres `holds` + `payments` tests) and Web (`tsc`, ESLint, Prettier, `next build`), followed by an SSH deploy job that activates once `VPS_HOST` and `VPS_SSH_KEY` secrets are set. `TC-22` (200k seed) is left out of per-push CI to keep runs fast.
 
 Small testing caveats:
 - `TC-21` (`52 ms` live WS delivery + `30 s` offline reconnect replay matching `158/158` seats) was verified against the live Docker stack with a standalone Socket.IO script instead of a checked-in Jest suite.
