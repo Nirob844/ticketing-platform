@@ -37,7 +37,7 @@ export default function HomePage() {
           Live events
         </h1>
         <p className="mt-2 text-base leading-relaxed text-muted-ink">
-          Choose an event to inspect live seat availability, place an 8-minute hold, and complete
+          Choose an event to inspect live seat availability, place a temporary hold, and complete
           payment.
         </p>
       </header>
