@@ -2,6 +2,13 @@
 
 Ticketing app built with NestJS 10, Prisma `5.22.0`, PostgreSQL 16 (`pg_trgm`), Redis 7, BullMQ, Socket.IO, and Next.js 15. Main goals: never sell a seat twice, keep money exact in integer poisha, handle messy/late/duplicate webhooks without losing payments, sync seat maps live, and keep reports under 300 ms on 200,000 bookings.
 
+## Live demo
+
+- Web app: https://web.piggysmart.cloud
+- API health: https://api.piggysmart.cloud/health
+
+*(This is a review/demo instance with `ENABLE_TEST_HOOKS=true` so the fake gateway's late-payment skip-wait button works.)*
+
 ## Running it
 
 `docker compose up` starts `postgres`, `redis`, `api`, `worker`, and `web`. Migrations and the Appendix A/B seed run automatically when `api` starts.
@@ -164,7 +171,6 @@ All mandatory parts (**A–G**), docs, screenshots, and `TC-01`–`TC-22` are do
 
 Left out on purpose (optional bonuses):
 - GitHub Actions CI workflow
-- Live deployed URL
 - Waiting list on hold expiry
 
 Small testing caveats:
